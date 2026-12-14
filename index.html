@@ -1264,6 +1264,15 @@
                         </div>
 
                         <div>
+<div style="margin-top: 8px;">
+  <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+    <input type="checkbox" id="load-all-questions">
+    <span>تحميل كل الأسئلة المحفوظة</span>
+  </label>
+</div>
+
+                        
+
                             <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px;">مدة الامتحان (Duration):</label>
                             <select id="duration-select" class="form-control">
                                 <option value="60" selected>60 Minutes (1 Hour)</option>
@@ -3144,17 +3153,37 @@ Answer: A. I, II, IV and V only"></textarea>
 
             var modeChecked = document.querySelector('input[name="examMode"]:checked');
             state.mode = modeChecked ? modeChecked.value : "two-way";
+var loadAllEl = document.getElementById("load-all-questions");
+var loadAll = loadAllEl ? loadAllEl.checked : false;
 
-            var customList = CUSTOM_BANKS[state.course];
-            if (customList && customList.length > 0) {
-                state.questions = customList.map(function(q) {
-                    return { q: q.q, options: q.options.slice(), answer: q.answer, image: q.image || "" };
-                });
-            } else {
-                var count = parseInt($("question-count-select").value, 10) || 60;
-                state.questions = DEFAULT_BANKS[state.course].slice(0, count);
-            }
+function mapQuestion(q) {
+    return {
+        q: q.q,
+        options: q.options.slice(),
+        answer: q.answer,
+        image: q.image
+    };
+}
 
+if (loadAll) {
+    var combined = [];
+    Object.keys(CUSTOM_BANKS || {}).forEach(function(courseKey) {
+        var bank = CUSTOM_BANKS[courseKey];
+        if (Array.isArray(bank) && bank.length > 0) {
+            combined = combined.concat(bank.map(mapQuestion));
+        }
+    });
+    state.questions = combined;
+} else {
+    var customList = CUSTOM_BANKS[state.course];
+    if (customList && customList.length > 0) {
+        state.questions = customList.map(mapQuestion);
+    } else {
+        var count = parseInt($("question-count-select").value, 10) || 60;
+        state.questions = DEFAULT_BANKS[state.course].slice(0, count);
+    }
+}
+            
             var mins = parseInt($("duration-select").value, 10) || 60;
             state.totalSeconds = mins * 60;
             state.secondsLeft = mins * 60;
