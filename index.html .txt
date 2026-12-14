@@ -1,0 +1,3532 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Exam Portal | بوابة الامتحانات الجامعية</title>
+    <!-- Reliable CDNs for .docx (JSZip) and .pdf (PDF.js) with graceful offline fallback -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+    <style>
+        /* =====================================================================
+           DESIGN TOKENS & BASE STYLES
+           ===================================================================== */
+        :root {
+            --primary: #0f6cbf;
+            --primary-dark: #0b5394;
+            --bg-body: #f4f6f9;
+            --bg-card: #ffffff;
+            --border-color: #d1d5db;
+            --moodle-blue: #e7f3f5;
+            --moodle-blue-border: #bce0e6;
+            --moodle-meta: #f8f9fa;
+            --text-main: #1d2125;
+            --text-muted: #5c6570;
+            --danger: #d93025;
+            --success: #1e8e3e;
+            --warning: #b45309;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Tahoma", sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        button, select, input, label, textarea {
+            font-family: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* =====================================================================
+           HEADER & TIMER
+           ===================================================================== */
+        header {
+            background: #ffffff;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+
+        .header-inner {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 38px;
+            height: 38px;
+            background: var(--primary);
+            color: #ffffff;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .brand-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            background: #f8f9fa;
+            color: var(--text-main);
+        }
+
+        .badge-blue {
+            background: #eff6ff;
+            color: var(--primary);
+            border-color: #bfdbfe;
+        }
+
+        .badge-green {
+            background: #ecfdf5;
+            color: #065f46;
+            border-color: #a7f3d0;
+        }
+
+        .timer-box {
+            border: 2px solid var(--danger);
+            background: #ffffff;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-main);
+        }
+
+        .timer-box.urgent {
+            background: #fef2f2;
+            color: var(--danger);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* =====================================================================
+           MAIN CONTAINER & CARDS
+           ===================================================================== */
+        main {
+            max-width: 1240px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px 16px;
+            flex: 1;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        /* =====================================================================
+           SETUP & PASSWORD SCREEN
+           ===================================================================== */
+        .setup-wrapper {
+            max-width: 880px;
+            margin: 0 auto;
+        }
+
+        .setup-header {
+            background: var(--primary);
+            color: #ffffff;
+            padding: 20px 24px;
+            border-radius: 6px 6px 0 0;
+        }
+
+        .setup-header h2 {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .setup-header p {
+            font-size: 13px;
+            opacity: 0.92;
+        }
+
+        .setup-body {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .alert-box {
+            padding: 12px 16px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .alert-error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-left: 4px solid var(--danger);
+            color: #991b1b;
+        }
+
+        .alert-success {
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-left: 4px solid var(--success);
+            color: #065f46;
+        }
+
+        .section-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--text-main);
+        }
+
+        .course-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        .course-card {
+            border: 1.5px solid var(--border-color);
+            border-radius: 6px;
+            padding: 14px;
+            background: #ffffff;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            text-align: left;
+            width: 100%;
+        }
+
+        .course-card:hover {
+            border-color: var(--primary);
+        }
+
+        .course-card.active {
+            border: 2px solid var(--primary);
+            background: #f0f7ff;
+        }
+
+        .course-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 6px;
+            background: #e0f2fe;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .course-title {
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text-main);
+        }
+
+        .course-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .course-saved-tag {
+            display: inline-block;
+            margin-top: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        .mode-option {
+            border: 1.5px solid var(--border-color);
+            border-radius: 6px;
+            padding: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #ffffff;
+        }
+
+        .mode-option.active {
+            border: 2px solid var(--primary);
+            background: #f0f7ff;
+        }
+
+        .settings-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            background: #f8f9fa;
+            padding: 16px;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+            align-items: end;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-size: 14px;
+            background: #ffffff;
+            color: var(--text-main);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(15, 108, 191, 0.15);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px solid transparent;
+            transition: background 0.15s, border-color 0.15s;
+            user-select: none;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 12.5px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-outline-primary {
+            background: #eff6ff;
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .btn-outline-primary:hover {
+            background: #dbeafe;
+        }
+
+        .btn-outline-success {
+            background: #ecfdf5;
+            color: #065f46;
+            border-color: #10b981;
+        }
+
+        .btn-outline-success:hover {
+            background: #d1fae5;
+        }
+
+        .btn-outline-danger {
+            background: #fef2f2;
+            color: #991b1b;
+            border-color: #f87171;
+        }
+
+        .btn-outline-danger:hover {
+            background: #fee2e2;
+        }
+
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #1f2937;
+        }
+
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .saved-bank-panel {
+            background: #f0fdf4;
+            border: 1px solid #86efac;
+            border-radius: 6px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .saved-bank-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .password-box {
+            border-top: 1px solid #e5e7eb;
+            padding-top: 20px;
+            max-width: 440px;
+            margin: 0 auto;
+            width: 100%;
+            text-align: center;
+        }
+
+        .password-input-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        /* =====================================================================
+           EXAM SCREEN (MOODLE CLASSIC STYLE - SINGLE QUESTION PER PAGE)
+           ===================================================================== */
+        .breadcrumb {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            padding: 10px 16px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .exam-grid {
+            display: grid;
+            grid-template-columns: 1fr 270px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .exam-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .question-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            padding: 20px;
+        }
+
+        .question-inner-layout {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        @media (max-width: 680px) {
+            .question-inner-layout {
+                flex-direction: column;
+            }
+        }
+
+        .moodle-meta-box {
+            width: 165px;
+            flex-shrink: 0;
+            background: var(--moodle-meta);
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 12px;
+            font-size: 12px;
+        }
+
+        @media (max-width: 680px) {
+            .moodle-meta-box {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+        }
+
+        .moodle-meta-box h3 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .flag-btn {
+            margin-top: 10px;
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #374151;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        @media (max-width: 680px) {
+            .flag-btn {
+                margin-top: 0;
+            }
+        }
+
+        .flag-btn:hover {
+            background: #e5e7eb;
+        }
+
+        .flag-btn.flagged {
+            color: var(--danger);
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .moodle-question-box {
+            flex: 1;
+            width: 100%;
+            background-color: var(--moodle-blue);
+            border: 1px solid var(--moodle-blue-border);
+            border-radius: 4px;
+            padding: 22px 24px;
+        }
+
+        .q-stem {
+            font-size: 16px;
+            font-weight: 500;
+            color: #111827;
+            margin-bottom: 18px;
+            line-height: 1.7;
+            white-space: pre-line;
+        }
+
+        .q-image-box {
+            margin: 12px 0 18px 0;
+            text-align: center;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 10px;
+            display: inline-block;
+            max-width: 100%;
+        }
+
+        .q-image-box img {
+            max-width: 100%;
+            max-height: 340px;
+            width: auto;
+            height: auto;
+            border-radius: 4px;
+            cursor: zoom-in;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .q-image-hint {
+            font-size: 11px;
+            color: #5c6570;
+            margin-top: 6px;
+        }
+
+        .select-one-label {
+            font-size: 14px;
+            color: #374151;
+            margin-bottom: 12px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.12s;
+            font-size: 15px;
+        }
+
+        .option-item:hover {
+            background: rgba(255, 255, 255, 0.65);
+        }
+
+        .option-item.selected {
+            background: rgba(255, 255, 255, 0.92);
+            font-weight: 600;
+        }
+
+        .option-item input[type="radio"] {
+            margin-top: 4px;
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .option-letter {
+            font-weight: 600;
+            color: #1f2937;
+            flex-shrink: 0;
+        }
+
+        .option-text {
+            flex: 1;
+            color: #111827;
+        }
+
+        .clear-choice-btn {
+            margin-top: 14px;
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-size: 13px;
+            text-decoration: underline;
+            padding: 2px 0;
+        }
+
+        .exam-nav-footer {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        /* Quiz Navigation Sidebar */
+        .nav-sidebar {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            padding: 16px;
+            position: sticky;
+            top: 72px;
+        }
+
+        .nav-sidebar-header {
+            font-size: 14px;
+            font-weight: 700;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .nav-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .qn-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            max-height: 360px;
+            overflow-y: auto;
+            padding: 2px;
+        }
+
+        @media (max-width: 900px) {
+            .qn-grid {
+                grid-template-columns: repeat(10, 1fr);
+            }
+        }
+
+        @media (max-width: 520px) {
+            .qn-grid {
+                grid-template-columns: repeat(6, 1fr);
+            }
+        }
+
+        .qn-btn {
+            position: relative;
+            height: 40px;
+            border: 1px solid #8f959e;
+            border-radius: 3px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 3px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        .qn-btn:hover:not(.qn-locked) {
+            border-color: var(--primary);
+        }
+
+        .qn-btn.qn-current {
+            border: 2.5px solid #111827;
+            font-weight: 800;
+        }
+
+        .qn-btn .qn-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 15px;
+            background: transparent;
+        }
+
+        .qn-btn.qn-answered .qn-fill {
+            background: #cbd5e1;
+            border-top: 1px solid #94a3b8;
+        }
+
+        .qn-btn .qn-flag-tri {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 11px 11px 0;
+            border-color: transparent var(--danger) transparent transparent;
+            display: none;
+        }
+
+        .qn-btn.qn-flagged .qn-flag-tri {
+            display: block;
+        }
+
+        .qn-btn.qn-locked {
+            background: #e5e7eb;
+            color: #9ca3af;
+            cursor: not-allowed;
+            border-color: #d1d5db;
+        }
+
+        .finish-link-box {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .finish-link {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-size: 14px;
+            font-weight: 600;
+            padding: 4px 0;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .finish-link:hover {
+            text-decoration: underline;
+        }
+
+        /* =====================================================================
+           SUMMARY & RESULTS TABLES
+           ===================================================================== */
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .summary-table th, .summary-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+
+        .summary-table th {
+            background: #f8f9fa;
+            font-weight: 700;
+        }
+
+        .results-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .stat-box {
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 5px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .stat-val {
+            font-size: 20px;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        /* =====================================================================
+           MODALS, FILE DROPZONE, PDF FIGURES & LIGHTBOX
+           ===================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-box {
+            background: #ffffff;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 960px;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .modal-body {
+            padding: 16px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-footer {
+            padding: 14px 20px;
+            border-top: 1px solid #e5e7eb;
+            background: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .file-dropzone {
+            border: 2px dashed var(--primary);
+            background: #f0f7ff;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            margin-bottom: 14px;
+            transition: background 0.15s, border-color 0.15s;
+            cursor: pointer;
+        }
+
+        .file-dropzone.dragover {
+            background: #dbeafe;
+            border-color: var(--primary-dark);
+        }
+
+        .file-dropzone-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 4px;
+        }
+
+        .file-dropzone-sub {
+            font-size: 12px;
+            color: #475569;
+            margin-bottom: 10px;
+        }
+
+        .file-status-banner {
+            padding: 9px 12px;
+            border-radius: 5px;
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #065f46;
+        }
+
+        .pdf-pages-strip {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 12px;
+        }
+
+        .pdf-pages-grid {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            margin-top: 8px;
+        }
+
+        .pdf-page-card {
+            flex-shrink: 0;
+            width: 120px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 6px;
+            text-align: center;
+            font-size: 11px;
+        }
+
+        .pdf-page-card img {
+            width: 100%;
+            height: 85px;
+            object-fit: contain;
+            border: 1px solid #e2e8f0;
+            border-radius: 3px;
+            margin-bottom: 5px;
+            cursor: zoom-in;
+        }
+
+        .import-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 760px) {
+            .import-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .import-textarea {
+            width: 100%;
+            height: 310px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12.5px;
+            line-height: 1.55;
+            resize: vertical;
+        }
+
+        .preview-box {
+            height: 310px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: #f8f9fa;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .preview-item {
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-size: 12.5px;
+        }
+
+        .preview-item.valid {
+            border-left: 3.5px solid var(--success);
+        }
+
+        .preview-item.warn {
+            border-left: 3.5px solid #f59e0b;
+        }
+
+        .preview-stem {
+            font-weight: 700;
+            margin-bottom: 6px;
+            white-space: pre-line;
+            line-height: 1.5;
+            color: #111827;
+        }
+
+        .save-mode-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 8px 12px;
+            border-radius: 5px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+
+        .saved-q-card {
+            background: #f9fafb;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            padding: 12px;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .img-attach-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #d1d5db;
+        }
+
+        .img-thumb-preview {
+            max-height: 95px;
+            max-width: 160px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            margin-top: 6px;
+            display: block;
+            cursor: zoom-in;
+        }
+
+        .lightbox-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.86);
+            z-index: 250;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .lightbox-overlay img {
+            max-width: 95vw;
+            max-height: 82vh;
+            border-radius: 6px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===================================================================== -->
+    <!-- TOP HEADER BAR                                                        -->
+    <!-- ===================================================================== -->
+    <header>
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-logo">U</div>
+                <div>
+                    <div class="brand-title">University E-Exam Portal</div>
+                    <div class="brand-sub">Moodle Computer-Based Assessment System</div>
+                </div>
+            </div>
+
+            <div id="header-exam-info" class="header-status hidden">
+                <span id="header-course-badge" class="badge badge-blue">Microbiology</span>
+                <span id="header-mode-badge" class="badge">Two-Way Exam</span>
+                <div id="timer-container" class="timer-box">
+                    <span style="font-size:12px; font-weight:normal; color:#555;">Time left</span>
+                    <span id="timer-display">01:00:00</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- ================================================================= -->
+        <!-- VIEW 1: SETUP & PASSWORD GATE                                     -->
+        <!-- ================================================================= -->
+        <section id="view-setup" class="setup-wrapper">
+            <div class="card">
+                <div class="setup-header">
+                    <h2>بوابة الدخول إلى الامتحان الجامعي المحوسب</h2>
+                    <p>Computer-Based University Examination System (File Import .DOCX / .PDF / .TXT, Images &amp; Persistent Archive)</p>
+                </div>
+
+                <div class="setup-body">
+                    <!-- Notification / Error / Success Alert -->
+                    <div id="setup-alert" class="alert-box alert-error hidden">
+                        <span id="setup-alert-text">Notification message</span>
+                        <button type="button" id="btn-close-alert" style="background:none;border:none;font-weight:bold;font-size:16px;">&times;</button>
+                    </div>
+
+                    <!-- Step 1: Four Subjects Selection -->
+                    <div>
+                        <label class="section-label">1. اختر المادة الدراسية (Select Subject):</label>
+                        <div class="course-grid" id="course-grid">
+                            <button type="button" class="course-card active" data-course="microbiology">
+                                <div class="course-icon">MB</div>
+                                <div>
+                                    <div class="course-title">Microbiology</div>
+                                    <div class="course-desc">Bacteriology, Virology &amp; Immunology</div>
+                                    <span id="badge-saved-microbiology" class="course-saved-tag hidden"></span>
+                                </div>
+                            </button>
+
+                            <button type="button" class="course-card" data-course="pathology">
+                                <div class="course-icon" style="background:#fee2e2;color:#b91c1c;">PA</div>
+                                <div>
+                                    <div class="course-title">Pathology</div>
+                                    <div class="course-desc">General &amp; Systemic Pathology</div>
+                                    <span id="badge-saved-pathology" class="course-saved-tag hidden"></span>
+                                </div>
+                            </button>
+
+                            <button type="button" class="course-card" data-course="oral_physio">
+                                <div class="course-icon" style="background:#dcfce7;color:#15803d;">OP</div>
+                                <div>
+                                    <div class="course-title">Oral Physiology and Biology</div>
+                                    <div class="course-desc">Saliva, Mastication &amp; Oral Tissues</div>
+                                    <span id="badge-saved-oral_physio" class="course-saved-tag hidden"></span>
+                                </div>
+                            </button>
+
+                            <button type="button" class="course-card" data-course="head_neck">
+                                <div class="course-icon" style="background:#f3e8ff;color:#7e22ce;">HN</div>
+                                <div>
+                                    <div class="course-title">Head and Neck Anatomy</div>
+                                    <div class="course-desc">Cranial Nerves, Triangles &amp; Osteology</div>
+                                    <span id="badge-saved-head_neck" class="course-saved-tag hidden"></span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Navigation Mode (One-Way vs Two-Way) -->
+                    <div>
+                        <label class="section-label">2. نظام التنقل في الامتحان (Navigation Mode):</label>
+                        <div class="mode-grid">
+                            <label class="mode-option active" id="label-two-way">
+                                <input type="radio" name="examMode" value="two-way" checked style="margin-top:4px;">
+                                <div>
+                                    <div style="font-weight:700; font-size:14px;">Two-Way Exam (تنقل حر)</div>
+                                    <div style="font-size:12px; color:#5c6570; margin-top:2px;">يمكنك التنقل للأمام والخلف بحرية والضغط على أي رقم سؤال في القائمة الجانبية.</div>
+                                </div>
+                            </label>
+
+                            <label class="mode-option" id="label-one-way">
+                                <input type="radio" name="examMode" value="one-way" style="margin-top:4px;">
+                                <div>
+                                    <div style="font-weight:700; font-size:14px;">One-Way Exam (اتجاه واحد)</div>
+                                    <div style="font-size:12px; color:#5c6570; margin-top:2px;">نظام تسلسلي: زر التالي فقط، ويتم قفل الأسئلة السابقة بعد تجاوزها.</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Question Count, Duration & File/Question Importer -->
+                    <div class="settings-row">
+                        <div>
+                            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px;">عدد الأسئلة (Questions):</label>
+                            <select id="question-count-select" class="form-control">
+                                <option value="60" selected>60 Questions (Default Bank)</option>
+                                <option value="30">30 Questions</option>
+                                <option value="15">15 Questions</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px;">مدة الامتحان (Duration):</label>
+                            <select id="duration-select" class="form-control">
+                                <option value="60" selected>60 Minutes (1 Hour)</option>
+                                <option value="45">45 Minutes</option>
+                                <option value="30">30 Minutes</option>
+                                <option value="15">15 Minutes</option>
+                                <option value="1">1 Minute (Test Auto-Submit)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <button type="button" id="btn-open-import" class="btn btn-outline-primary" style="width:100%;">
+                                + إدراج ملف أسئلة / صور (.DOCX, .PDF, .TXT)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Persistent Saved Questions Management Panel -->
+                    <div id="saved-bank-panel" class="saved-bank-panel hidden">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <div id="saved-bank-summary" style="font-size:13px; font-weight:700; color:#065f46;">
+                                الأسئلة المحفوظة دائماً في المتصفح
+                            </div>
+                            <span class="badge badge-green">محفوظ مع الصور</span>
+                        </div>
+                        <div class="saved-bank-actions">
+                            <button type="button" id="btn-view-saved" class="btn btn-sm btn-outline-success">
+                                عرض / تعديل الصور والأسئلة
+                            </button>
+                            <button type="button" id="btn-export-json" class="btn btn-sm btn-outline-primary">
+                                تصدير نسخة شاملة مع الصور (JSON)
+                            </button>
+                            <button type="button" id="btn-trigger-json-import" class="btn btn-sm btn-outline-primary">
+                                استيراد ملف (JSON)
+                            </button>
+                            <input type="file" id="input-json-file" accept=".json,application/json" class="hidden">
+                            <button type="button" id="btn-export-txt" class="btn btn-sm btn-outline-primary">
+                                تصدير نصي (TXT)
+                            </button>
+                            <button type="button" id="btn-reset-custom" class="btn btn-sm btn-outline-danger">
+                                حذف الأسئلة المحفوظة لهذه المادة
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Password Gate (2007) -->
+                    <div class="password-box">
+                        <label for="exam-password" style="font-weight:700; font-size:14px; display:block;">
+                            أدخل كلمة مرور الامتحان (Quiz Password)
+                        </label>
+                        <span style="font-size:12px; color:#5c6570;">كلمة السر المطلوبة للدخول هي: <strong>2007</strong></span>
+                        <div class="password-input-row">
+                            <input type="password" id="exam-password" class="form-control" placeholder="أدخل 2007 هنا..." style="text-align:center; font-weight:bold; letter-spacing:2px;">
+                            <button type="button" id="btn-start-exam" class="btn btn-primary" style="white-space:nowrap;">
+                                بدء الامتحان &rarr;
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 2: EXAM SCREEN (STRICTLY ONE QUESTION PER PAGE)              -->
+        <!-- ================================================================= -->
+        <section id="view-exam" class="hidden">
+            <div class="breadcrumb">
+                <div>
+                    My courses / <strong id="breadcrumb-course" style="color:var(--primary);">Microbiology</strong> / Final Exam
+                </div>
+                <div id="one-way-banner" class="hidden" style="color:#b45309; background:#fffbeb; border:1px solid #fde68a; padding:2px 8px; border-radius:4px; font-weight:600; font-size:12px;">
+                    One-Way Mode: Cannot return to previous questions
+                </div>
+            </div>
+
+            <div class="exam-grid">
+                <!-- Single Question Card -->
+                <div class="question-card">
+                    <div class="question-inner-layout">
+                        <!-- Left Metadata & Flag Box -->
+                        <div class="moodle-meta-box">
+                            <div>
+                                <h3>Question <span id="q-num-label">1</span></h3>
+                                <div id="q-status-label" style="color:#5c6570; margin-top:4px;">Not yet answered</div>
+                                <div style="color:#6b7280; margin-top:2px;">Marked out of 1.00</div>
+                            </div>
+                            <button type="button" id="btn-toggle-flag" class="flag-btn">
+                                <span id="flag-icon">&#9872;</span>
+                                <span id="flag-text">Flag question</span>
+                            </button>
+                        </div>
+
+                        <!-- Classic Light-Blue Moodle Question Box -->
+                        <div class="moodle-question-box">
+                            <div id="question-stem" class="q-stem" dir="auto">Question text here...</div>
+                            <div id="question-image-container" class="hidden">
+                                <div class="q-image-box">
+                                    <img id="question-image-el" src="" alt="Question Figure">
+                                    <div class="q-image-hint">اضغط على الصورة لتكبيرها (Click to zoom)</div>
+                                </div>
+                            </div>
+                            <div class="select-one-label">Select one:</div>
+                            <div id="options-list" class="options-list"></div>
+                            <button type="button" id="btn-clear-choice" class="clear-choice-btn hidden">Clear my choice</button>
+                        </div>
+                    </div>
+
+                    <!-- Footer Navigation -->
+                    <div class="exam-nav-footer">
+                        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Previous page</button>
+                        <button type="button" id="btn-next" class="btn btn-primary">Next page &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- Right Sidebar: Quiz Navigation -->
+                <aside class="nav-sidebar">
+                    <div class="nav-sidebar-header">
+                        <span>Quiz navigation</span>
+                        <span id="nav-progress-text" style="font-size:12px; font-weight:normal; color:#5c6570;">0 / 60</span>
+                    </div>
+
+                    <div class="nav-legend">
+                        <div class="legend-item">
+                            <span style="width:12px;height:12px;border:1px solid #888;background:#fff;display:inline-block;"></span>
+                            <span>Unanswered</span>
+                        </div>
+                        <div class="legend-item">
+                            <span style="width:12px;height:12px;border:1px solid #888;background:linear-gradient(#fff 50%, #cbd5e1 50%);display:inline-block;"></span>
+                            <span>Saved</span>
+                        </div>
+                        <div class="legend-item">
+                            <span style="width:12px;height:12px;border:1px solid #888;background:#fff;position:relative;display:inline-block;">
+                                <span style="position:absolute;top:0;right:0;border-top:6px solid #d93025;border-left:6px solid transparent;"></span>
+                            </span>
+                            <span>Flagged</span>
+                        </div>
+                    </div>
+
+                    <div id="qn-grid" class="qn-grid"></div>
+
+                    <div class="finish-link-box">
+                        <button type="button" id="btn-finish-attempt" class="finish-link">
+                            <span>Finish attempt ...</span>
+                            <span>&rarr;</span>
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 3: SUMMARY OF ATTEMPT                                        -->
+        <!-- ================================================================= -->
+        <section id="view-summary" class="hidden" style="max-width:850px; margin:0 auto;">
+            <div class="card" style="padding:24px;">
+                <h2 style="font-size:20px; margin-bottom:4px;">Summary of attempt</h2>
+                <p style="font-size:13px; color:#5c6570; margin-bottom:16px;">راجع حالة جميع الأسئلة قبل التسليم النهائي للامتحان.</p>
+
+                <div style="max-height:400px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:5px; margin-bottom:20px;">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Question</th>
+                                <th>Status</th>
+                                <th>Flagged</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                    <button type="button" id="btn-return-attempt" class="btn btn-secondary">Return to attempt</button>
+                    <button type="button" id="btn-open-submit-modal" class="btn btn-primary">Submit all and finish</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 4: FINAL RESULTS & PER-QUESTION REVIEW                       -->
+        <!-- ================================================================= -->
+        <section id="view-results" class="hidden" style="max-width:920px; margin:0 auto;">
+            <div class="card" style="padding:24px; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e5e7eb; padding-bottom:16px;">
+                    <div>
+                        <span id="result-reason" class="badge badge-blue" style="margin-bottom:6px; display:inline-block;">Manual Submission</span>
+                        <h2 id="result-title" style="font-size:20px;">Microbiology - Final Exam</h2>
+                    </div>
+                    <button type="button" id="btn-new-exam" class="btn btn-primary">امتحان جديد / الرئيسية</button>
+                </div>
+
+                <div class="results-stats">
+                    <div class="stat-box">
+                        <div class="stat-label">State</div>
+                        <div class="stat-val">Finished</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Score</div>
+                        <div class="stat-val" id="res-score" style="color:var(--primary);">0 / 60</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Grade (%)</div>
+                        <div class="stat-val" id="res-percent" style="color:var(--success);">0%</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Time Taken</div>
+                        <div class="stat-val" id="res-time">00:00</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="review-list" style="display:flex; flex-direction:column; gap:14px;"></div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: CONFIRM SUBMISSION                                           -->
+    <!-- ===================================================================== -->
+    <div id="modal-submit" class="modal-backdrop hidden">
+        <div class="modal-box" style="max-width:450px;">
+            <div class="modal-header">
+                <h3 style="font-size:17px;">Confirmation</h3>
+                <button type="button" id="btn-close-submit-x" style="background:none;border:none;font-size:20px;">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:14px; margin-bottom:10px;">
+                    Once you submit, you will no longer be able to change your answers for this attempt.
+                </p>
+                <p style="font-size:13px; color:#5c6570;">
+                    بمجرد تأكيد التسليم، لن تتمكن من تعديل إجاباتك لهذه المحاولة.
+                </p>
+                <div id="submit-unanswered-warn" class="hidden" style="margin-top:12px; padding:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:12px; border-radius:4px;">
+                    تنبيه: لا يزال لديك أسئلة غير مجابة!
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content:flex-end;">
+                <button type="button" id="btn-cancel-submit" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="btn-confirm-submit" class="btn btn-primary">Submit all and finish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: FILE UPLOADER (.DOCX / .PDF / .TXT / .JSON) & IMPORTER       -->
+    <!-- ===================================================================== -->
+    <div id="modal-import" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h3 id="import-modal-title" style="font-size:17px;">إدراج ملف أسئلة وصور أو لصق الأسئلة</h3>
+                    <p style="font-size:12px; color:#5c6570;">ارفع ملف Word (.docx) أو PDF (.pdf) أو نص (.txt) أو نسخة (.json) وسيتعرف الموقع على الأسئلة والصور تلقائياً.</p>
+                </div>
+                <button type="button" id="btn-close-import-x" style="background:none;border:none;font-size:22px;">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Interactive File Dropzone -->
+                <div id="exam-file-dropzone" class="file-dropzone">
+                    <div class="file-dropzone-title">اضغط هنا لاختيار ملف الامتحان أو اسحبه وأفلته هنا</div>
+                    <div class="file-dropzone-sub">
+                        يدعم: <strong>Word (.docx)</strong> (يستخرج النصوص والصور المدمجة تلقائياً لكل سؤال)، <strong>PDF (.pdf)</strong>، <strong>TXT (.txt)</strong>، و <strong>JSON (.json)</strong>
+                    </div>
+                    <button type="button" id="btn-browse-exam-file" class="btn btn-primary btn-sm">
+                        اختيار ملف من الجهاز (Browse File)
+                    </button>
+                    <input type="file" id="input-exam-document-file" accept=".docx,.pdf,.txt,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain,application/json" class="hidden">
+                </div>
+
+                <!-- File Processing Status Feedback -->
+                <div id="file-import-feedback" class="file-status-banner hidden"></div>
+
+                <!-- Extracted PDF Pages Strip (Allows 1-click attaching any PDF figure/page to any question) -->
+                <div id="pdf-pages-strip" class="pdf-pages-strip hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                        <strong style="font-size:12.5px; color:#1e3a8a;">صفحات/صور ملف الـ PDF المستخرجة (اضغط "إرفاق للسؤال المحدد" لربط أي صفحة بسؤال):</strong>
+                        <button type="button" id="btn-hide-pdf-strip" class="btn btn-sm btn-secondary" style="padding:2px 8px; font-size:11px;">إخفاء الشريط</button>
+                    </div>
+                    <div id="pdf-pages-grid" class="pdf-pages-grid"></div>
+                </div>
+
+                <!-- Hidden shared file input for attaching individual images -->
+                <input type="file" id="shared-image-file-input" accept="image/*" class="hidden">
+
+                <div class="save-mode-bar">
+                    <span style="font-weight:700; color:#1e293b;">طريقة الحفظ للمادة:</span>
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="radio" name="importSaveMode" value="replace" checked>
+                        <span>استبدال الأسئلة المحفوظة (Replace)</span>
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="radio" name="importSaveMode" value="append">
+                        <span>إضافة إلى الأسئلة المحفوظة مسبقاً (Append)</span>
+                    </label>
+                </div>
+
+                <div class="import-grid">
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <label style="font-size:12px; font-weight:700;">1. نص الأسئلة المستخرج من الملف (أو الصق هنا):</label>
+                            <button type="button" id="btn-preview-now" class="btn btn-sm btn-outline-primary" style="padding:3px 10px; font-size:11.5px;">
+                                تحديث المعاينة
+                            </button>
+                        </div>
+                        <textarea id="custom-textarea" class="import-textarea" placeholder="0. Consider the following statements regarding the three lectures:
+I. The thyrohyoid muscle forms part of the anterior floor of the carotid triangle and is a content of the muscular triangle.
+II. The superior thyroid artery is a content of the carotid triangle and descends toward the superior pole of the thyroid gland.
+III. The external carotid artery is a principal content of the carotid sheath.
+IV. The superior belly of the omohyoid forms a boundary of both the carotid and muscular triangles.
+V. The thyroid gland occupies the visceral compartment surrounded by the pretracheal layer of deep cervical fascia.
+Which statements are correct?
+A. I, II, IV and V only
+B. I, II, III and IV only
+C. II, III, IV and V only
+D. I, III and V only
+Answer: A. I, II, IV and V only"></textarea>
+                    </div>
+
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <label style="font-size:12px; font-weight:700;">2. معاينة الأسئلة والصور المرفقة:</label>
+                            <span id="preview-count" class="badge badge-blue">0 سؤال</span>
+                        </div>
+                        <div id="preview-container" class="preview-box">
+                            <div style="text-align:center; color:#6b7280; font-size:12px; margin-top:80px;">
+                                ارفع ملف أسئلة من الأعلى أو الصق أسئلتك هنا لتظهر المعاينة والصور...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" id="btn-clear-custom-modal" style="background:none;border:none;color:#b91c1c;font-size:13px;font-weight:600;text-decoration:underline;">
+                    حذف المحفوظ واستعادة الافتراضي
+                </button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" id="btn-cancel-import" class="btn btn-secondary">إلغاء</button>
+                    <button type="button" id="btn-save-import" class="btn btn-primary">
+                        حفظ واعتماد الامتحان (<span id="save-count-num">0</span>)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: VIEW / DELETE INDIVIDUAL SAVED CUSTOM QUESTIONS & IMAGES     -->
+    <!-- ===================================================================== -->
+    <div id="modal-saved-view" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div>
+                    <h3 id="saved-view-title" style="font-size:17px;">الأسئلة المحفوظة في المتصفح</h3>
+                    <p style="font-size:12px; color:#5c6570;">يمكنك إضافة أو تغيير صورة أي سؤال محفوظ أو حذفه من هنا.</p>
+                </div>
+                <button type="button" id="btn-close-saved-x" style="background:none;border:none;font-size:22px;">&times;</button>
+            </div>
+            <div id="saved-view-body" class="modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" id="btn-edit-saved-from-modal" class="btn btn-sm btn-outline-primary">
+                    إدراج ملف جديد / إضافة أسئلة
+                </button>
+                <button type="button" id="btn-close-saved-footer" class="btn btn-sm btn-secondary">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: IMAGE URL INPUT DIALOG                                       -->
+    <!-- ===================================================================== -->
+    <div id="modal-img-url" class="modal-backdrop hidden" style="z-index: 150;">
+        <div class="modal-box" style="max-width:460px;">
+            <div class="modal-header">
+                <h3 style="font-size:16px;">إضافة صورة عبر رابط (Image URL)</h3>
+                <button type="button" id="btn-close-url-x" style="background:none;border:none;font-size:20px;">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">رابط الصورة المباشر (https://...):</label>
+                <input type="url" id="input-img-url-field" class="form-control" placeholder="https://example.com/anatomy-slide.jpg" dir="ltr">
+            </div>
+            <div class="modal-footer" style="justify-content:flex-end;">
+                <button type="button" id="btn-cancel-url" class="btn btn-secondary btn-sm">إلغاء</button>
+                <button type="button" id="btn-apply-url" class="btn btn-primary btn-sm">اعتماد الصورة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: IMAGE ZOOM LIGHTBOX                                          -->
+    <!-- ===================================================================== -->
+    <div id="modal-lightbox" class="lightbox-overlay hidden">
+        <img id="lightbox-img" src="" alt="Zoomed Figure">
+        <button type="button" id="btn-close-lightbox" class="btn btn-secondary" style="margin-top:14px;">إغلاق التكبير (Close) &times;</button>
+    </div>
+
+    <script>
+    (function() {
+        "use strict";
+
+        // Safe DOM helper utilities
+        function $(id) {
+            return document.getElementById(id);
+        }
+
+        function onClick(id, handler) {
+            var el = $(id);
+            if (el) {
+                el.addEventListener("click", function(e) {
+                    try {
+                        handler(e);
+                    } catch (err) {
+                        console.error("Action error on #" + id + ":", err);
+                    }
+                });
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        // =====================================================================
+        // 1. CONSTANTS & DEFAULT 60-QUESTION BANKS PER SUBJECT
+        // =====================================================================
+        var STORAGE_KEY = "university_exam_portal_custom_banks_v1";
+        var IDB_NAME = "UniversityExamPortalDB";
+        var IDB_STORE = "customBanksStore";
+        var IDB_RECORD_KEY = "all_subject_banks";
+
+        var COURSE_NAMES = {
+            microbiology: "Microbiology",
+            pathology: "Pathology",
+            oral_physio: "Oral Physiology and Biology",
+            head_neck: "Head and Neck Anatomy"
+        };
+
+        var BASE_QUESTIONS = {
+            microbiology: [
+                { q: "Which bacterium is the primary etiological agent responsible for initiating dental caries?", options: ["Streptococcus mutans", "Porphyromonas gingivalis", "Treponema denticola", "Actinomyces israelii"], answer: 0 },
+                { q: "Which immunoglobulin is predominantly found in whole human saliva and provides mucosal immunity?", options: ["IgG", "IgM", "Secretory IgA (sIgA)", "IgE"], answer: 2 },
+                { q: "Porphyromonas gingivalis is strongly associated with which oral condition?", options: ["Acute necrotizing ulcerative gingivitis", "Chronic periodontitis", "Oral candidiasis", "Herpetic gingivostomatitis"], answer: 1 },
+                { q: "Which staining technique is used to identify Mycobacterium tuberculosis due to mycolic acids in its cell wall?", options: ["Gram stain", "Ziehl-Neelsen (Acid-fast) stain", "India ink stain", "Giemsa stain"], answer: 1 },
+                { q: "Bacterial endotoxins are chemically composed of:", options: ["Heat-labile proteins", "Lipopolysaccharide (LPS) from Gram-negative outer membrane", "Peptidoglycan from Gram-positive walls", "Teichoic acids"], answer: 1 },
+                { q: "Which virus causes herpetic whitlow and primary herpetic gingivostomatitis?", options: ["Epstein-Barr virus (EBV)", "Cytomegalovirus (CMV)", "Herpes simplex virus type 1 (HSV-1)", "Varicella-zoster virus (VZV)"], answer: 2 },
+                { q: "Candida albicans typically appears microscopically in pseudohyphal form when stained with:", options: ["Gram stain (appears Gram-positive)", "Ziehl-Neelsen stain", "Endospore stain", "Negative stain"], answer: 0 },
+                { q: "What is the standard sterilization temperature and pressure for a gravity-displacement autoclave?", options: ["100°C at 5 psi for 10 minutes", "121°C at 15 psi for 15–20 minutes", "160°C at 0 psi for 20 minutes", "134°C at 5 psi for 3 minutes"], answer: 1 },
+                { q: "Which bacterial structure is primarily responsible for adherence to acquired enamel pellicle?", options: ["Flagella", "Fimbriae / Pili and surface adhesins", "Endospores", "Mesosomes"], answer: 1 },
+                { q: "Koplik spots on the buccal mucosa are pathognomonic for which viral infection?", options: ["Mumps", "Rubella", "Measles (Rubeola)", "Chickenpox"], answer: 2 }
+            ],
+            pathology: [
+                { q: "Which type of necrosis is classically seen in tuberculous granulomas?", options: ["Coagulative necrosis", "Liquefactive necrosis", "Caseous necrosis", "Fat necrosis"], answer: 2 },
+                { q: "Apoptosis differs from necrosis in that apoptosis:", options: ["Always triggers an intense acute inflammatory response", "Involves cell shrinkage, chromatin condensation, and caspase activation", "Results in membrane rupture and enzymatic digestion", "Only occurs in pathological ischemia"], answer: 1 },
+                { q: "Which cell type is the hallmark of chronic granulomatous inflammation?", options: ["Neutrophil", "Eosinophil", "Epithelioid macrophage", "Basophil"], answer: 2 },
+                { q: "The most common odontogenic cyst of inflammatory origin is the:", options: ["Dentigerous cyst", "Radicular (periapical) cyst", "Odontogenic keratocyst", "Nasopalatine duct cyst"], answer: 1 },
+                { q: "Ameloblastoma most frequently occurs in which anatomical location?", options: ["Anterior maxilla", "Posterior mandible (molar-ramus area)", "Hard palate", "Floor of the mouth"], answer: 1 },
+                { q: "Which benign salivary gland tumor is the most common neoplasm of the parotid gland?", options: ["Warthin tumor", "Pleomorphic adenoma", "Mucoepidermoid carcinoma", "Adenoid cystic carcinoma"], answer: 1 },
+                { q: "Oral squamous cell carcinoma (OSCC) most commonly presents on which intraoral site?", options: ["Hard palate", "Lateral and ventral surfaces of the tongue", "Upper labial mucosa", "Attached gingiva"], answer: 1 },
+                { q: "Wickham striae are characteristic clinical features of:", options: ["Oral leukoplakia", "Oral lichen planus", "Erythroplakia", "Nicotinic stomatitis"], answer: 1 },
+                { q: "Which mediator is primarily responsible for immediate transient vasodilation and increased vascular permeability?", options: ["Histamine", "Interferon-gamma", "Collagenase", "Fibrinogen"], answer: 0 },
+                { q: "Reed-Sternberg cells are diagnostic for:", options: ["Burkitt lymphoma", "Hodgkin lymphoma", "Multiple myeloma", "Acute myeloid leukemia"], answer: 1 }
+            ],
+            oral_physio: [
+                { q: "Which major salivary gland produces the highest percentage of unstimulated (resting) whole saliva?", options: ["Parotid gland", "Submandibular gland", "Sublingual gland", "Minor labial glands"], answer: 1 },
+                { q: "During stimulated salivary secretion, which gland contributes the majority of salivary volume?", options: ["Sublingual gland", "Parotid gland", "Submandibular gland", "Von Ebner glands"], answer: 1 },
+                { q: "What is the primary buffering system in stimulated human saliva?", options: ["Phosphate buffer system", "Bicarbonate (HCO3-) buffer system", "Protein buffer system", "Ammonia buffer system"], answer: 1 },
+                { q: "According to the hydrodynamic theory of dentin sensitivity (Brännström), pain is caused by:", options: ["Direct innervation of the dentinoenamel junction", "Rapid fluid movement within dentinal tubules stimulating A-delta fibers", "Odontoblast action potentials", "Sympathetic vasoconstriction"], answer: 1 },
+                { q: "Which nerve fibers mediate sharp, localized, fast dental pain from the pulp?", options: ["Unmyelinated C fibers", "Myelinated A-delta fibers", "Autonomic postganglionic fibers", "A-alpha motor fibers"], answer: 1 },
+                { q: "Which mineral phase makes up approximately 96% by weight of mature dental enamel?", options: ["Calcium carbonate", "Carbonated hydroxyapatite crystals", "Amorphous calcium phosphate", "Octacalcium phosphate"], answer: 1 },
+                { q: "Salivary alpha-amylase (ptyalin) initiates the enzymatic digestion of:", options: ["Dietary triglycerides", "Starch (polysaccharides) into maltose", "Proteins into peptides", "Cellulose fibers"], answer: 1 },
+                { q: "The jaw-opening reflex is primarily triggered by stimulation of:", options: ["Muscle spindles in the masseter", "Mechanoreceptors in the periodontal ligament and oral mucosa", "Golgi tendon organs", "Temporomandibular joint capsule"], answer: 1 },
+                { q: "Which protein is rich in proline and helps maintain calcium supersaturation in saliva?", options: ["Lactoferrin", "Proline-rich proteins (PRPs) and statherin", "Lysozyme", "Mucin MUC5B"], answer: 1 },
+                { q: "Primary dentin is formed:", options: ["Only after root completion", "Before root formation is completed", "In response to dental caries", "Solely by cementoblasts"], answer: 1 }
+            ],
+            head_neck: [
+                { q: "Which cranial nerve exits the skull through the stylomastoid foramen?", options: ["Trigeminal nerve (CN V)", "Facial nerve (CN VII)", "Glossopharyngeal nerve (CN IX)", "Hypoglossal nerve (CN XII)"], answer: 1 },
+                { q: "All muscles of mastication are innervated by which branch of the trigeminal nerve?", options: ["Ophthalmic division (V1)", "Maxillary division (V2)", "Mandibular division (V3)", "Chorda tympani"], answer: 2 },
+                { q: "Which muscle is the ONLY muscle of mastication that depresses (opens) the mandible?", options: ["Masseter", "Temporalis", "Medial pterygoid", "Lateral pterygoid"], answer: 3 },
+                { q: "The parotid duct (Stensen's duct) pierces which muscle before opening opposite the upper second molar?", options: ["Masseter", "Buccinator", "Orbicularis oris", "Zygomaticus major"], answer: 1 },
+                { q: "Which artery passes through the foramen spinosum to supply the dura mater?", options: ["Maxillary artery", "Middle meningeal artery", "Inferior alveolar artery", "Superficial temporal artery"], answer: 1 },
+                { q: "Loss of general sensation to the anterior two-thirds of the tongue indicates damage to the:", options: ["Lingual nerve (branch of V3)", "Chorda tympani (branch of CN VII)", "Glossopharyngeal nerve (CN IX)", "Hypoglossal nerve (CN XII)"], answer: 0 },
+                { q: "Which nerve passes directly through the substance of the parotid gland without innervating it?", options: ["Auriculotemporal nerve", "Facial nerve (CN VII)", "Great auricular nerve", "Glossopharyngeal nerve"], answer: 1 },
+                { q: "The inferior alveolar nerve enters the mandible through the:", options: ["Mental foramen", "Mandibular foramen", "Incisive foramen", "Lingual foramen"], answer: 1 },
+                { q: "Which structure forms the anterior boundary of the posterior triangle of the neck?", options: ["Anterior border of trapezius", "Posterior border of sternocleidomastoid", "Middle third of clavicle", "Anterior midline of neck"], answer: 1 },
+                { q: "All intrinsic and extrinsic muscles of the tongue are innervated by the hypoglossal nerve (CN XII) EXCEPT:", options: ["Genioglossus", "Hyoglossus", "Styloglossus", "Palatoglossus (innervated by CN X)"], answer: 3 }
+            ]
+        };
+
+        function build60Bank(courseKey) {
+            var base = BASE_QUESTIONS[courseKey];
+            var full = [];
+            for (var i = 0; i < 60; i++) {
+                var item = base[i % base.length];
+                var setNum = Math.floor(i / base.length) + 1;
+                full.push({
+                    q: setNum === 1 ? item.q : "[Part " + setNum + "] " + item.q,
+                    options: item.options.slice(),
+                    answer: item.answer,
+                    image: ""
+                });
+            }
+            return full;
+        }
+
+        var DEFAULT_BANKS = {
+            microbiology: build60Bank("microbiology"),
+            pathology: build60Bank("pathology"),
+            oral_physio: build60Bank("oral_physio"),
+            head_neck: build60Bank("head_neck")
+        };
+
+        // =====================================================================
+        // 2. SAFE PERSISTENT STORAGE (INDEXEDDB + LOCALSTORAGE + MEMORY)
+        // =====================================================================
+        function sanitizeBankMap(parsed) {
+            if (!parsed || typeof parsed !== "object") return {};
+            var clean = {};
+            Object.keys(COURSE_NAMES).forEach(function(key) {
+                if (Array.isArray(parsed[key]) && parsed[key].length > 0) {
+                    clean[key] = parsed[key]
+                        .filter(function(item) {
+                            return (
+                                item &&
+                                typeof item.q === "string" &&
+                                Array.isArray(item.options) &&
+                                item.options.length >= 2 &&
+                                typeof item.answer === "number" &&
+                                item.answer >= 0 &&
+                                item.answer < item.options.length
+                            );
+                        })
+                        .map(function(item) {
+                            return {
+                                q: item.q,
+                                options: item.options.slice(),
+                                answer: item.answer,
+                                image: typeof item.image === "string" ? item.image : ""
+                            };
+                        });
+                }
+            });
+            return clean;
+        }
+
+        function loadFromLocalStorageFallback() {
+            try {
+                if (!window.localStorage) return {};
+                var raw = window.localStorage.getItem(STORAGE_KEY);
+                if (!raw) return {};
+                return sanitizeBankMap(JSON.parse(raw));
+            } catch (err) {
+                return {};
+            }
+        }
+
+        var CUSTOM_BANKS = loadFromLocalStorageFallback();
+
+        function openExamDB() {
+            return new Promise(function(resolve, reject) {
+                try {
+                    if (!window.indexedDB) {
+                        reject(new Error("IndexedDB unavailable"));
+                        return;
+                    }
+                    var req = window.indexedDB.open(IDB_NAME, 1);
+                    req.onupgradeneeded = function(e) {
+                        var db = e.target.result;
+                        if (!db.objectStoreNames.contains(IDB_STORE)) {
+                            db.createObjectStore(IDB_STORE);
+                        }
+                    };
+                    req.onsuccess = function() { resolve(req.result); };
+                    req.onerror = function() { reject(req.error || new Error("IDB open failed")); };
+                } catch (err) {
+                    reject(err);
+                }
+            });
+        }
+
+        function loadSavedCustomBanksAsync() {
+            openExamDB()
+                .then(function(db) {
+                    return new Promise(function(resolve, reject) {
+                        var tx = db.transaction(IDB_STORE, "readonly");
+                        var store = tx.objectStore(IDB_STORE);
+                        var req = store.get(IDB_RECORD_KEY);
+                        req.onsuccess = function() { resolve(req.result); };
+                        req.onerror = function() { reject(req.error); };
+                    });
+                })
+                .then(function(data) {
+                    if (data && typeof data === "object") {
+                        var sanitized = sanitizeBankMap(data);
+                        Object.keys(sanitized).forEach(function(k) {
+                            CUSTOM_BANKS[k] = sanitized[k];
+                        });
+                        updateCustomUI();
+                    }
+                })
+                .catch(function() {});
+        }
+
+        function persistCustomBanks() {
+            try {
+                if (window.localStorage) {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(CUSTOM_BANKS));
+                }
+            } catch (err) {}
+
+            return openExamDB()
+                .then(function(db) {
+                    return new Promise(function(resolve, reject) {
+                        var tx = db.transaction(IDB_STORE, "readwrite");
+                        var store = tx.objectStore(IDB_STORE);
+                        var req = store.put(CUSTOM_BANKS, IDB_RECORD_KEY);
+                        req.onsuccess = function() { resolve(); };
+                        req.onerror = function() { reject(req.error); };
+                    });
+                })
+                .catch(function() {});
+        }
+
+        function compressDataUrl(rawDataUrl, maxWidth, quality) {
+            maxWidth = maxWidth || 1050;
+            quality = quality || 0.82;
+            return new Promise(function(resolve, reject) {
+                var img = new Image();
+                img.onload = function() {
+                    var w = img.width;
+                    var h = img.height;
+                    if (w > maxWidth) {
+                        h = Math.round((h * maxWidth) / w);
+                        w = maxWidth;
+                    }
+                    var canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    var ctx = canvas.getContext("2d");
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL("image/jpeg", quality));
+                };
+                img.onerror = function() { reject(new Error("Invalid image data")); };
+                img.src = rawDataUrl;
+            });
+        }
+
+        function compressImageFileToDataURL(file, maxWidth, quality) {
+            return new Promise(function(resolve, reject) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    compressDataUrl(ev.target.result, maxWidth, quality)
+                        .then(resolve)
+                        .catch(reject);
+                };
+                reader.onerror = function() { reject(new Error("File read failed")); };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Lightbox Controls
+        function openLightbox(src) {
+            if (!src) return;
+            $("lightbox-img").src = src;
+            $("modal-lightbox").classList.remove("hidden");
+        }
+
+        onClick("btn-close-lightbox", function() {
+            $("modal-lightbox").classList.add("hidden");
+            $("lightbox-img").src = "";
+        });
+
+        onClick("modal-lightbox", function(e) {
+            if (e.target === $("modal-lightbox")) {
+                $("modal-lightbox").classList.add("hidden");
+                $("lightbox-img").src = "";
+            }
+        });
+
+        function questionsToRawText(list) {
+            var letters = ["A", "B", "C", "D", "E"];
+            return list
+                .map(function(item, idx) {
+                    var optsLines = item.options
+                        .map(function(opt, oIdx) {
+                            return (letters[oIdx] || (oIdx + 1)) + ". " + opt;
+                        })
+                        .join("\n");
+                    var ansLetter = letters[item.answer] || "A";
+                    var ansText = item.options[item.answer] || "";
+                    var imgTag = item.image && item.image.indexOf("data:") !== 0 ? "\n[img:" + item.image + "]" : "";
+                    return (idx + 1) + ". " + item.q + imgTag + "\n" + optsLines + "\nAnswer: " + ansLetter + ". " + ansText;
+                })
+                .join("\n\n");
+        }
+
+        function triggerDownload(filename, content, mimeType) {
+            var blob = new Blob([content], { type: mimeType });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // =====================================================================
+        // 3. APPLICATION STATE & SETUP UI
+        // =====================================================================
+        var importAttachmentState = {
+            imagesByIdx: {},
+            activePasteIdx: 0,
+            pendingFileTarget: null,
+            pendingUrlTarget: null
+        };
+
+        var state = {
+            course: "microbiology",
+            mode: "two-way",
+            questions: [],
+            currentIndex: 0,
+            highestReached: 0,
+            answers: [],
+            flags: [],
+            secondsLeft: 3600,
+            totalSeconds: 3600,
+            timerId: null,
+            submitted: false
+        };
+
+        function showSetupAlert(msg, isSuccess) {
+            var box = $("setup-alert");
+            $("setup-alert-text").textContent = msg;
+            box.className = "alert-box " + (isSuccess ? "alert-success" : "alert-error");
+        }
+
+        function hideSetupAlert() {
+            $("setup-alert").classList.add("hidden");
+        }
+
+        function refreshCourseBadges() {
+            Object.keys(COURSE_NAMES).forEach(function(key) {
+                var tag = $("badge-saved-" + key);
+                var list = CUSTOM_BANKS[key];
+                if (tag) {
+                    if (list && list.length > 0) {
+                        tag.textContent = "محفوظ (" + list.length + " سؤال)";
+                        tag.classList.remove("hidden");
+                    } else {
+                        tag.textContent = "";
+                        tag.classList.add("hidden");
+                    }
+                }
+            });
+        }
+
+        function updateCustomUI() {
+            refreshCourseBadges();
+
+            var customList = CUSTOM_BANKS[state.course];
+            var panel = $("saved-bank-panel");
+            var select = $("question-count-select");
+
+            var oldOpt = select.querySelector('option[data-custom="1"]');
+            if (oldOpt) oldOpt.remove();
+
+            if (customList && customList.length > 0) {
+                panel.classList.remove("hidden");
+                var imgCount = customList.filter(function(q) { return Boolean(q.image); }).length;
+                $("saved-bank-summary").textContent =
+                    "يوجد (" + customList.length + ") سؤال محفوظ لمادة " + COURSE_NAMES[state.course] + " (" + imgCount + " منها مرفق بصورة).";
+
+                var opt = document.createElement("option");
+                opt.value = String(customList.length);
+                opt.dataset.custom = "1";
+                opt.textContent = customList.length + " Questions (أسئلتك المحفوظة)";
+                opt.selected = true;
+                select.insertBefore(opt, select.firstChild);
+            } else {
+                panel.classList.add("hidden");
+                select.value = "60";
+            }
+        }
+
+        // Course Cards Selection
+        var courseCards = document.querySelectorAll(".course-card");
+        for (var i = 0; i < courseCards.length; i++) {
+            (function(btn) {
+                btn.addEventListener("click", function() {
+                    state.course = btn.dataset.course;
+                    for (var j = 0; j < courseCards.length; j++) {
+                        courseCards[j].classList.remove("active");
+                    }
+                    btn.classList.add("active");
+                    updateCustomUI();
+                });
+            })(courseCards[i]);
+        }
+
+        // Navigation Mode Radio Buttons
+        var modeRadios = document.querySelectorAll('input[name="examMode"]');
+        for (var m = 0; m < modeRadios.length; m++) {
+            (function(radio) {
+                radio.addEventListener("change", function() {
+                    state.mode = radio.value;
+                    $("label-two-way").classList.toggle("active", state.mode === "two-way");
+                    $("label-one-way").classList.toggle("active", state.mode === "one-way");
+                });
+            })(modeRadios[m]);
+        }
+
+        onClick("btn-close-alert", hideSetupAlert);
+
+        onClick("btn-reset-custom", function() {
+            delete CUSTOM_BANKS[state.course];
+            persistCustomBanks();
+            $("custom-textarea").value = "";
+            updateCustomUI();
+            showSetupAlert(
+                "تم حذف الأسئلة المحفوظة لمادة " + COURSE_NAMES[state.course] + " واستعادة بنك الأسئلة الافتراضي (60 سؤال).",
+                true
+            );
+        });
+
+        onClick("btn-clear-custom-modal", function() {
+            delete CUSTOM_BANKS[state.course];
+            persistCustomBanks();
+            $("custom-textarea").value = "";
+            importAttachmentState.imagesByIdx = {};
+            updateCustomUI();
+            $("modal-import").classList.add("hidden");
+            showSetupAlert(
+                "تم حذف الأسئلة المحفوظة لمادة " + COURSE_NAMES[state.course] + " واستعادة بنك الأسئلة الافتراضي.",
+                true
+            );
+        });
+
+        onClick("btn-export-json", function() {
+            var list = CUSTOM_BANKS[state.course];
+            if (!list || list.length === 0) return;
+            var payload = JSON.stringify(
+                {
+                    course: state.course,
+                    courseName: COURSE_NAMES[state.course],
+                    exportedAt: new Date().toISOString(),
+                    totalQuestions: list.length,
+                    questions: list
+                },
+                null,
+                2
+            );
+            triggerDownload(state.course + "_questions_backup.json", payload, "application/json;charset=utf-8");
+        });
+
+        onClick("btn-export-txt", function() {
+            var list = CUSTOM_BANKS[state.course];
+            if (!list || list.length === 0) return;
+            var rawText = questionsToRawText(list);
+            triggerDownload(state.course + "_questions_backup.txt", rawText, "text/plain;charset=utf-8");
+        });
+
+        onClick("btn-trigger-json-import", function() {
+            $("input-json-file").value = "";
+            $("input-json-file").click();
+        });
+
+        $("input-json-file").addEventListener("change", function(e) {
+            var file = e.target.files && e.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                try {
+                    var parsed = JSON.parse(ev.target.result);
+                    var qArray = Array.isArray(parsed) ? parsed : parsed.questions;
+                    if (!Array.isArray(qArray) || qArray.length === 0) {
+                        showSetupAlert("ملف JSON لا يحتوي على قائمة أسئلة صالحة.");
+                        return;
+                    }
+                    var validQs = qArray
+                        .filter(function(item) {
+                            return item && typeof item.q === "string" && Array.isArray(item.options) && item.options.length >= 2;
+                        })
+                        .map(function(item) {
+                            return {
+                                q: item.q,
+                                options: item.options.slice(),
+                                answer: typeof item.answer === "number" ? item.answer : 0,
+                                image: typeof item.image === "string" ? item.image : ""
+                            };
+                        });
+                    if (validQs.length === 0) {
+                        showSetupAlert("لم يتم العثور على أسئلة صالحة داخل الملف.");
+                        return;
+                    }
+                    CUSTOM_BANKS[state.course] = validQs;
+                    persistCustomBanks();
+                    updateCustomUI();
+                    showSetupAlert("تم استيراد وحفظ " + validQs.length + " سؤال مع صورها بنجاح لمادة " + COURSE_NAMES[state.course] + ".", true);
+                } catch (err) {
+                    showSetupAlert("فشل قراءة ملف JSON. تأكد من صحة الملف.");
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // =====================================================================
+        // 4. DOCUMENT FILE PARSER (.DOCX WITH EMBEDDED IMAGES, .PDF, .TXT, .JSON)
+        // =====================================================================
+        function showFileFeedback(msg, isError) {
+            var banner = $("file-import-feedback");
+            banner.textContent = msg;
+            banner.style.background = isError ? "#fef2f2" : "#ecfdf5";
+            banner.style.borderColor = isError ? "#fecaca" : "#a7f3d0";
+            banner.style.color = isError ? "#991b1b" : "#065f46";
+            banner.classList.remove("hidden");
+        }
+
+        function getMimeByExtension(filename) {
+            var ext = filename.split(".").pop().toLowerCase();
+            if (ext === "png") return "image/png";
+            if (ext === "gif") return "image/gif";
+            if (ext === "webp") return "image/webp";
+            return "image/jpeg";
+        }
+
+        // Parse .docx using JSZip to extract text paragraphs + embedded images in exact document order
+        function extractFromDocxFile(file) {
+            if (!window.JSZip) {
+                return Promise.reject(new Error("مكتبة قراءة ملفات Word غير متوفرة حالياً (تحقق من الاتصال بالإنترنت أو انسخ محتوى الملف والصقه في المربع)."));
+            }
+
+            return file.arrayBuffer().then(function(arrayBuffer) {
+                return window.JSZip.loadAsync(arrayBuffer);
+            }).then(function(zip) {
+                var docFile = zip.file("word/document.xml");
+                if (!docFile) {
+                    throw new Error("ملف Word غير صالح (لا يحتوي على document.xml).");
+                }
+
+                var relsFile = zip.file("word/_rels/document.xml.rels");
+                var relsPromise = relsFile ? relsFile.async("string") : Promise.resolve("");
+
+                return Promise.all([docFile.async("string"), relsPromise]).then(function(results) {
+                    var docXmlStr = results[0];
+                    var relsXmlStr = results[1];
+
+                    // Map rId -> target media path
+                    var relMap = {};
+                    if (relsXmlStr) {
+                        var relParser = new DOMParser();
+                        var relDoc = relParser.parseFromString(relsXmlStr, "application/xml");
+                        var relNodes = relDoc.getElementsByTagName("Relationship");
+                        for (var r = 0; r < relNodes.length; r++) {
+                            var rId = relNodes[r].getAttribute("Id");
+                            var target = relNodes[r].getAttribute("Target");
+                            if (rId && target) {
+                                var normalizedPath = target.replace(/^\/+/, "");
+                                if (normalizedPath.indexOf("word/") !== 0) {
+                                    normalizedPath = "word/" + normalizedPath;
+                                }
+                                relMap[rId] = normalizedPath;
+                            }
+                        }
+                    }
+
+                    // Parse document.xml paragraphs and image references in exact sequence
+                    var xmlParser = new DOMParser();
+                    var xmlDoc = xmlParser.parseFromString(docXmlStr, "application/xml");
+                    var paragraphs = xmlDoc.getElementsByTagNameNS("*", "p");
+
+                    var outputLines = [];
+                    var imageTokens = []; // { token, mediaPath }
+                    var tokenCounter = 0;
+
+                    for (var p = 0; p < paragraphs.length; p++) {
+                        var pNode = paragraphs[p];
+                        var pText = "";
+                        var pTokens = [];
+
+                        // Walk descendants in document order
+                        var walker = xmlDoc.createTreeWalker(pNode, NodeFilter.SHOW_ELEMENT, null, false);
+                        var curr = walker.nextNode();
+                        while (curr) {
+                            var localName = curr.localName;
+                            if (localName === "t") {
+                                pText += curr.textContent || "";
+                            } else if (localName === "tab") {
+                                pText += " ";
+                            } else if (localName === "br") {
+                                pText += "\n";
+                            } else if (localName === "blip") {
+                                var embedId = curr.getAttribute("r:embed") || curr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed");
+                                if (embedId && relMap[embedId]) {
+                                    var tok = "__DOCX_IMG_" + (tokenCounter++) + "__";
+                                    pTokens.push(tok);
+                                    imageTokens.push({ token: tok, mediaPath: relMap[embedId] });
+                                }
+                            } else if (localName === "imagedata") {
+                                var vmlId = curr.getAttribute("r:id") || curr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+                                if (vmlId && relMap[vmlId]) {
+                                    var tok2 = "__DOCX_IMG_" + (tokenCounter++) + "__";
+                                    pTokens.push(tok2);
+                                    imageTokens.push({ token: tok2, mediaPath: relMap[vmlId] });
+                                }
+                            }
+                            curr = walker.nextNode();
+                        }
+
+                        var cleanLine = pText.trim();
+                        if (cleanLine) {
+                            outputLines.push(cleanLine);
+                        }
+                        for (var t = 0; t < pTokens.length; t++) {
+                            outputLines.push(pTokens[t]);
+                        }
+                    }
+
+                    // Extract and compress all referenced images from zip
+                    var tokenToDataUrl = {};
+                    var imgPromises = imageTokens.map(function(item) {
+                        var mediaZipEntry = zip.file(item.mediaPath);
+                        if (!mediaZipEntry) return Promise.resolve();
+                        var mime = getMimeByExtension(item.mediaPath);
+                        return mediaZipEntry.async("base64").then(function(b64) {
+                            var rawUrl = "data:" + mime + ";base64," + b64;
+                            return compressDataUrl(rawUrl, 1050, 0.8)
+                                .then(function(compressed) {
+                                    tokenToDataUrl[item.token] = compressed;
+                                })
+                                .catch(function() {
+                                    tokenToDataUrl[item.token] = rawUrl;
+                                });
+                        });
+                    });
+
+                    return Promise.all(imgPromises).then(function() {
+                        return {
+                            rawLines: outputLines,
+                            tokenToDataUrl: tokenToDataUrl,
+                            extractedImageCount: Object.keys(tokenToDataUrl).length
+                        };
+                    });
+                });
+            });
+        }
+
+        // Parse .pdf using PDF.js to extract text + render page snapshots for figures
+        function extractFromPdfFile(file) {
+            if (!window.pdfjsLib) {
+                return Promise.reject(new Error("مكتبة قراءة ملفات PDF غير متوفرة حالياً (تحقق من الاتصال بالإنترنت)."));
+            }
+
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+            return file.arrayBuffer().then(function(arrayBuffer) {
+                return window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            }).then(function(pdfDoc) {
+                var numPages = pdfDoc.numPages;
+                var maxRenderPages = Math.min(numPages, 25); // Render up to 25 pages as attachable figures
+                var pageTexts = new Array(numPages);
+                var pageSnapshots = [];
+
+                var chain = Promise.resolve();
+                for (var p = 1; p <= numPages; p++) {
+                    (function(pageNum) {
+                        chain = chain.then(function() {
+                            return pdfDoc.getPage(pageNum).then(function(page) {
+                                return page.getTextContent().then(function(textContent) {
+                                    // Group items by Y coordinate to preserve lines accurately
+                                    var linesMap = [];
+                                    textContent.items.forEach(function(item) {
+                                        var str = item.str;
+                                        if (!str || !str.trim()) return;
+                                        var y = Math.round(item.transform[5]);
+                                        var existing = linesMap.find(function(entry) { return Math.abs(entry.y - y) <= 4; });
+                                        if (existing) {
+                                            existing.parts.push({ x: item.transform[4], str: str });
+                                        } else {
+                                            linesMap.push({ y: y, parts: [{ x: item.transform[4], str: str }] });
+                                        }
+                                    });
+
+                                    linesMap.sort(function(a, b) { return b.y - a.y; });
+                                    var pageLines = linesMap.map(function(entry) {
+                                        entry.parts.sort(function(a, b) { return a.x - b.x; });
+                                        return entry.parts.map(function(pt) { return pt.str; }).join(" ").replace(/\s+/g, " ").trim();
+                                    });
+                                    pageTexts[pageNum - 1] = pageLines.join("\n");
+
+                                    if (pageNum <= maxRenderPages) {
+                                        var viewport = page.getViewport({ scale: 1.25 });
+                                        var canvas = document.createElement("canvas");
+                                        canvas.width = viewport.width;
+                                        canvas.height = viewport.height;
+                                        var ctx = canvas.getContext("2d");
+                                        return page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function() {
+                                            var snapUrl = canvas.toDataURL("image/jpeg", 0.78);
+                                            pageSnapshots.push({ pageNum: pageNum, dataUrl: snapUrl });
+                                        });
+                                    }
+                                });
+                            });
+                        });
+                    })(p);
+                }
+
+                return chain.then(function() {
+                    return {
+                        text: pageTexts.join("\n"),
+                        pageSnapshots: pageSnapshots,
+                        numPages: numPages
+                    };
+                });
+            });
+        }
+
+        function renderPdfSnapshotsStrip(snapshots) {
+            var strip = $("pdf-pages-strip");
+            var grid = $("pdf-pages-grid");
+            if (!snapshots || snapshots.length === 0) {
+                strip.classList.add("hidden");
+                return;
+            }
+
+            grid.innerHTML = snapshots
+                .map(function(snap, idx) {
+                    return (
+                        '<div class="pdf-page-card">' +
+                            '<img src="' + snap.dataUrl + '" data-pdf-zoom="' + idx + '" alt="Page ' + snap.pageNum + '">' +
+                            '<div style="font-weight:700;margin-bottom:4px;">صفحة ' + snap.pageNum + "</div>" +
+                            '<button type="button" data-pdf-attach="' + idx + '" class="btn btn-sm btn-outline-primary" style="padding:2px 6px;font-size:10.5px;width:100%;">إرفاق للسؤال المحدد</button>' +
+                        "</div>"
+                    );
+                })
+                .join("");
+
+            var zoomImgs = grid.querySelectorAll("img[data-pdf-zoom]");
+            for (var z = 0; z < zoomImgs.length; z++) {
+                (function(imgEl) {
+                    imgEl.addEventListener("click", function() {
+                        var s = snapshots[parseInt(imgEl.dataset.pdfZoom, 10)];
+                        if (s) openLightbox(s.dataUrl);
+                    });
+                })(zoomImgs[z]);
+            }
+
+            var attachBtns = grid.querySelectorAll("button[data-pdf-attach]");
+            for (var a = 0; a < attachBtns.length; a++) {
+                (function(btn) {
+                    btn.addEventListener("click", function() {
+                        var s = snapshots[parseInt(btn.dataset.pdfAttach, 10)];
+                        if (!s) return;
+                        var parsed = parseQuestions($("custom-textarea").value);
+                        var targetIdx = Math.min(importAttachmentState.activePasteIdx, Math.max(0, parsed.length - 1));
+                        importAttachmentState.imagesByIdx[targetIdx] = s.dataUrl;
+                        refreshImportPreview();
+                        showFileFeedback("تم إرفاق صورة صفحة " + s.pageNum + " بالسؤال رقم (" + (targetIdx + 1) + ").", false);
+                    });
+                })(attachBtns[a]);
+            }
+
+            strip.classList.remove("hidden");
+        }
+
+        onClick("btn-hide-pdf-strip", function() {
+            $("pdf-pages-strip").classList.add("hidden");
+        });
+
+        function handleExamDocumentFile(file) {
+            if (!file) return;
+            var name = file.name.toLowerCase();
+            showFileFeedback("جاري قراءة واستخراج الأسئلة والصور من الملف: " + file.name + " ...", false);
+            $("pdf-pages-strip").classList.add("hidden");
+
+            if (name.endsWith(".json")) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    try {
+                        var parsed = JSON.parse(ev.target.result);
+                        var qArray = Array.isArray(parsed) ? parsed : parsed.questions;
+                        if (!Array.isArray(qArray) || qArray.length === 0) {
+                            showFileFeedback("ملف JSON لا يحتوي على أسئلة صالحة.", true);
+                            return;
+                        }
+                        importAttachmentState.imagesByIdx = {};
+                        qArray.forEach(function(item, idx) {
+                            if (item && item.image) {
+                                importAttachmentState.imagesByIdx[idx] = item.image;
+                            }
+                        });
+                        $("custom-textarea").value = questionsToRawText(qArray);
+                        refreshImportPreview();
+                        showFileFeedback("تم استخراج " + qArray.length + " سؤال مع صورها من ملف JSON بنجاح.", false);
+                    } catch (err) {
+                        showFileFeedback("خطأ في قراءة ملف JSON.", true);
+                    }
+                };
+                reader.readAsText(file);
+                return;
+            }
+
+            if (name.endsWith(".txt")) {
+                var txtReader = new FileReader();
+                txtReader.onload = function(ev) {
+                    importAttachmentState.imagesByIdx = {};
+                    $("custom-textarea").value = ev.target.result || "";
+                    refreshImportPreview();
+                    var count = parseQuestions($("custom-textarea").value).length;
+                    showFileFeedback("تم استيراد الملف النصي بنجاح (" + count + " سؤال).", false);
+                };
+                txtReader.readAsText(file);
+                return;
+            }
+
+            if (name.endsWith(".docx")) {
+                extractFromDocxFile(file)
+                    .then(function(res) {
+                        importAttachmentState.imagesByIdx = {};
+                        var cleanText = res.rawLines.join("\n");
+                        $("custom-textarea").value = cleanText;
+
+                        // Automatically map each embedded image token to the exact question block it belongs to!
+                        var parsedWithTokens = parseQuestionsWithImageTokens(cleanText, res.tokenToDataUrl);
+                        $("custom-textarea").value = parsedWithTokens.cleanedFullText;
+                        importAttachmentState.imagesByIdx = parsedWithTokens.imagesByIdx;
+
+                        refreshImportPreview();
+                        var finalQs = parseQuestions($("custom-textarea").value);
+                        var attachedCount = Object.keys(importAttachmentState.imagesByIdx).length;
+                        showFileFeedback(
+                            "تم استخراج (" + finalQs.length + ") سؤال وربط (" + attachedCount + ") صورة مدمجة تلقائياً من ملف Word!",
+                            false
+                        );
+                    })
+                    .catch(function(err) {
+                        showFileFeedback(err.message || "حدث خطأ أثناء قراءة ملف Word.", true);
+                    });
+                return;
+            }
+
+            if (name.endsWith(".pdf")) {
+                extractFromPdfFile(file)
+                    .then(function(res) {
+                        importAttachmentState.imagesByIdx = {};
+                        $("custom-textarea").value = res.text;
+                        refreshImportPreview();
+                        renderPdfSnapshotsStrip(res.pageSnapshots);
+                        var count = parseQuestions($("custom-textarea").value).length;
+                        showFileFeedback(
+                            "تم استخراج النص من (" + res.numPages + ") صفحة (" + count + " سؤال). يمكنك إرفاق أي صورة صفحة من الشريط أدناه.",
+                            false
+                        );
+                    })
+                    .catch(function(err) {
+                        showFileFeedback(err.message || "حدث خطأ أثناء قراءة ملف PDF.", true);
+                    });
+                return;
+            }
+
+            showFileFeedback("صيغة الملف غير مدعومة. يرجى اختيار ملف بصيغة .docx أو .pdf أو .txt أو .json.", true);
+        }
+
+        // Helper that parses DOCX text containing __DOCX_IMG_X__ markers and associates each image with its question
+        function parseQuestionsWithImageTokens(rawTextWithTokens, tokenToDataUrl) {
+            var tokenRegex = /__DOCX_IMG_\d+__/g;
+            var lines = rawTextWithTokens.split("\n");
+            var qStartRegex = /^(?:q(?:uestion)?\s*)?\d+[\.\)\-:]\s+\S/i;
+            var optionRegex = /^(\*?\s*[\(\[]?[A-Ea-eأبجدهـ][\.\)\-]\s+.+)$/;
+            var ansRegex = /^(?:answer|ans|correct(?:\s*answer)?|key|solution|الجواب|الاجابة|الإجابة|الحل)\s*[:\-=]\s*(.+)$/i;
+
+            var currentQIndex = 0;
+            var seenOptions = false;
+            var imagesByIdx = {};
+            var cleanedLines = [];
+
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                if (!line) continue;
+
+                if (seenOptions && qStartRegex.test(line) && !optionRegex.test(line)) {
+                    currentQIndex++;
+                    seenOptions = false;
+                }
+
+                var foundTokens = line.match(tokenRegex);
+                if (foundTokens) {
+                    for (var t = 0; t < foundTokens.length; t++) {
+                        var tok = foundTokens[t];
+                        if (tokenToDataUrl[tok] && !imagesByIdx[currentQIndex]) {
+                            imagesByIdx[currentQIndex] = tokenToDataUrl[tok];
+                        }
+                    }
+                    line = line.replace(tokenRegex, "").trim();
+                }
+
+                if (line) {
+                    cleanedLines.push(line);
+                    if (optionRegex.test(line)) {
+                        seenOptions = true;
+                    }
+                    if (ansRegex.test(line)) {
+                        currentQIndex++;
+                        seenOptions = false;
+                    }
+                }
+            }
+
+            return {
+                cleanedFullText: cleanedLines.join("\n"),
+                imagesByIdx: imagesByIdx
+            };
+        }
+
+        // Dropzone & Browse File Events
+        onClick("btn-browse-exam-file", function(e) {
+            e.stopPropagation();
+            $("input-exam-document-file").value = "";
+            $("input-exam-document-file").click();
+        });
+
+        onClick("exam-file-dropzone", function() {
+            $("input-exam-document-file").value = "";
+            $("input-exam-document-file").click();
+        });
+
+        $("input-exam-document-file").addEventListener("change", function(e) {
+            var file = e.target.files && e.target.files[0];
+            if (file) handleExamDocumentFile(file);
+        });
+
+        var dropzone = $("exam-file-dropzone");
+        dropzone.addEventListener("dragover", function(e) {
+            e.preventDefault();
+            dropzone.classList.add("dragover");
+        });
+        dropzone.addEventListener("dragleave", function() {
+            dropzone.classList.remove("dragover");
+        });
+        dropzone.addEventListener("drop", function(e) {
+            e.preventDefault();
+            dropzone.classList.remove("dragover");
+            var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            if (file) handleExamDocumentFile(file);
+        });
+
+        // =====================================================================
+        // 5. INDIVIDUAL IMAGE ATTACHMENT (FILE, URL, CLIPBOARD PASTE)
+        // =====================================================================
+        $("shared-image-file-input").addEventListener("change", function(e) {
+            var file = e.target.files && e.target.files[0];
+            var target = importAttachmentState.pendingFileTarget;
+            if (!file || !target) return;
+
+            compressImageFileToDataURL(file)
+                .then(function(compressedDataUrl) {
+                    if (target.mode === "import") {
+                        importAttachmentState.imagesByIdx[target.index] = compressedDataUrl;
+                        refreshImportPreview();
+                    } else if (target.mode === "saved") {
+                        if (CUSTOM_BANKS[state.course] && CUSTOM_BANKS[state.course][target.index]) {
+                            CUSTOM_BANKS[state.course][target.index].image = compressedDataUrl;
+                            persistCustomBanks();
+                            updateCustomUI();
+                            openSavedViewModal();
+                        }
+                    }
+                })
+                .catch(function() {
+                    showSetupAlert("تعذر معالجة الصورة المختارة. جرب صورة بصيغة JPG أو PNG.");
+                });
+        });
+
+        function openImageUrlDialog(mode, index) {
+            importAttachmentState.pendingUrlTarget = { mode: mode, index: index };
+            $("input-img-url-field").value = "";
+            $("modal-img-url").classList.remove("hidden");
+            $("input-img-url-field").focus();
+        }
+
+        onClick("btn-close-url-x", function() { $("modal-img-url").classList.add("hidden"); });
+        onClick("btn-cancel-url", function() { $("modal-img-url").classList.add("hidden"); });
+
+        onClick("btn-apply-url", function() {
+            var urlVal = $("input-img-url-field").value.trim();
+            var target = importAttachmentState.pendingUrlTarget;
+            $("modal-img-url").classList.add("hidden");
+            if (!urlVal || !target) return;
+
+            if (target.mode === "import") {
+                importAttachmentState.imagesByIdx[target.index] = urlVal;
+                refreshImportPreview();
+            } else if (target.mode === "saved") {
+                if (CUSTOM_BANKS[state.course] && CUSTOM_BANKS[state.course][target.index]) {
+                    CUSTOM_BANKS[state.course][target.index].image = urlVal;
+                    persistCustomBanks();
+                    updateCustomUI();
+                    openSavedViewModal();
+                }
+            }
+        });
+
+        document.addEventListener("paste", function(e) {
+            if ($("modal-import").classList.contains("hidden")) return;
+            var items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf("image") !== -1) {
+                    var blob = items[i].getAsFile();
+                    if (!blob) continue;
+                    e.preventDefault();
+                    var parsed = parseQuestions($("custom-textarea").value);
+                    var targetIdx = Math.min(importAttachmentState.activePasteIdx, Math.max(0, parsed.length - 1));
+                    compressImageFileToDataURL(blob)
+                        .then(function(dataUrl) {
+                            importAttachmentState.imagesByIdx[targetIdx] = dataUrl;
+                            refreshImportPreview();
+                        })
+                        .catch(function() {});
+                    break;
+                }
+            }
+        });
+
+        // View / Edit / Delete Individual Saved Questions & Images Modal
+        function openSavedViewModal() {
+            var list = CUSTOM_BANKS[state.course] || [];
+            var letters = ["a", "b", "c", "d", "e"];
+            $("saved-view-title").textContent = "الأسئلة المحفوظة: " + COURSE_NAMES[state.course] + " (" + list.length + " سؤال)";
+
+            if (list.length === 0) {
+                $("saved-view-body").innerHTML = '<p style="color:#5c6570;font-size:13px;">لا توجد أسئلة مخصصة محفوظة لهذه المادة حالياً.</p>';
+            } else {
+                $("saved-view-body").innerHTML = list
+                    .map(function(item, idx) {
+                        var ansIdx = item.answer;
+                        var ansLetter = letters[ansIdx] || "a";
+                        var ansText = item.options[ansIdx] || "";
+                        var optsHtml = item.options
+                            .map(function(opt, oIdx) {
+                                var isRight = oIdx === ansIdx;
+                                return '<div style="padding:3px 6px;border-radius:3px;' + (isRight ? "background:#dcfce7;font-weight:700;color:#166534;" : "") + '">' +
+                                    (letters[oIdx] || (oIdx + 1)) + ". " + escapeHtml(opt) + (isRight ? " &#10003;" : "") +
+                                    "</div>";
+                            })
+                            .join("");
+
+                        var imgPreviewHtml = item.image
+                            ? '<div style="margin:6px 0;"><img src="' + escapeHtml(item.image) + '" data-zoom-src="' + escapeHtml(item.image) + '" class="img-thumb-preview" alt="Question Image"></div>'
+                            : "";
+
+                        return (
+                            '<div class="saved-q-card">' +
+                                '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">' +
+                                    '<div style="font-weight:700;white-space:pre-line;line-height:1.5;" dir="auto">السؤال ' + (idx + 1) + ": " + escapeHtml(item.q) + "</div>" +
+                                    '<button type="button" data-del-idx="' + idx + '" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:11px;flex-shrink:0;">حذف السؤال</button>' +
+                                "</div>" +
+                                imgPreviewHtml +
+                                '<div style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px;" dir="auto">' + optsHtml + "</div>" +
+                                '<div style="font-size:12px;color:#065f46;font-weight:700;">الجواب المعتمد: (' + ansLetter + ") " + escapeHtml(ansText) + "</div>" +
+                                '<div class="img-attach-toolbar">' +
+                                    '<button type="button" data-saved-upload="' + idx + '" class="btn btn-sm btn-outline-primary" style="padding:3px 9px;font-size:11.5px;">' +
+                                        (item.image ? "تغيير الصورة من الجهاز" : "+ إرفاق صورة من الجهاز") +
+                                    "</button>" +
+                                    '<button type="button" data-saved-url="' + idx + '" class="btn btn-sm btn-secondary" style="padding:3px 9px;font-size:11.5px;">رابط صورة (URL)</button>' +
+                                    (item.image ? '<button type="button" data-saved-rm-img="' + idx + '" class="btn btn-sm btn-outline-danger" style="padding:3px 9px;font-size:11.5px;">إزالة الصورة</button>' : "") +
+                                "</div>" +
+                            "</div>"
+                        );
+                    })
+                    .join("");
+
+                var zoomImgs = $("saved-view-body").querySelectorAll("img[data-zoom-src]");
+                for (var z = 0; z < zoomImgs.length; z++) {
+                    (function(imgEl) {
+                        imgEl.addEventListener("click", function() { openLightbox(imgEl.dataset.zoomSrc); });
+                    })(zoomImgs[z]);
+                }
+
+                var uploadBtns = $("saved-view-body").querySelectorAll("button[data-saved-upload]");
+                for (var u = 0; u < uploadBtns.length; u++) {
+                    (function(btn) {
+                        btn.addEventListener("click", function() {
+                            importAttachmentState.pendingFileTarget = { mode: "saved", index: parseInt(btn.dataset.savedUpload, 10) };
+                            $("shared-image-file-input").value = "";
+                            $("shared-image-file-input").click();
+                        });
+                    })(uploadBtns[u]);
+                }
+
+                var urlBtns = $("saved-view-body").querySelectorAll("button[data-saved-url]");
+                for (var r = 0; r < urlBtns.length; r++) {
+                    (function(btn) {
+                        btn.addEventListener("click", function() {
+                            openImageUrlDialog("saved", parseInt(btn.dataset.savedUrl, 10));
+                        });
+                    })(urlBtns[r]);
+                }
+
+                var rmBtns = $("saved-view-body").querySelectorAll("button[data-saved-rm-img]");
+                for (var k = 0; k < rmBtns.length; k++) {
+                    (function(btn) {
+                        btn.addEventListener("click", function() {
+                            var idx = parseInt(btn.dataset.savedRmImg, 10);
+                            if (CUSTOM_BANKS[state.course] && CUSTOM_BANKS[state.course][idx]) {
+                                CUSTOM_BANKS[state.course][idx].image = "";
+                                persistCustomBanks();
+                                updateCustomUI();
+                                openSavedViewModal();
+                            }
+                        });
+                    })(rmBtns[k]);
+                }
+
+                var delBtns = $("saved-view-body").querySelectorAll("button[data-del-idx]");
+                for (var d = 0; d < delBtns.length; d++) {
+                    (function(delBtn) {
+                        delBtn.addEventListener("click", function() {
+                            var removeIdx = parseInt(delBtn.dataset.delIdx, 10);
+                            CUSTOM_BANKS[state.course].splice(removeIdx, 1);
+                            if (CUSTOM_BANKS[state.course].length === 0) {
+                                delete CUSTOM_BANKS[state.course];
+                            }
+                            persistCustomBanks();
+                            updateCustomUI();
+                            openSavedViewModal();
+                        });
+                    })(delBtns[d]);
+                }
+            }
+
+            $("modal-saved-view").classList.remove("hidden");
+        }
+
+        onClick("btn-view-saved", openSavedViewModal);
+        onClick("btn-close-saved-x", function() { $("modal-saved-view").classList.add("hidden"); });
+        onClick("btn-close-saved-footer", function() { $("modal-saved-view").classList.add("hidden"); });
+
+        onClick("btn-edit-saved-from-modal", function() {
+            $("modal-saved-view").classList.add("hidden");
+            openImportModal();
+        });
+
+        // =====================================================================
+        // 6. ADVANCED MULTI-LINE & ROMAN NUMERAL QUESTION PARSER
+        // =====================================================================
+        function parseQuestions(raw) {
+            if (!raw || !raw.trim()) return [];
+
+            var lines = raw
+                .replace(/\r\n/g, "\n")
+                .split("\n")
+                .map(function(l) { return l.trim(); })
+                .filter(function(l) { return l.length > 0; });
+
+            var ansRegex = /^(?:answer|ans|correct(?:\s*answer)?|key|solution|الجواب|الاجابة|الإجابة|الحل)\s*[:\-=]\s*(.+)$/i;
+            var optionRegex = /^(\*?\s*[\(\[]?[A-Ea-eأبجدهـ][\.\)\-]\s+.+)$/;
+            var qStartRegex = /^(?:q(?:uestion)?\s*)?\d+[\.\)\-:]\s+\S/i;
+
+            var charToIndex = {
+                "a": 0, "أ": 0, "ا": 0,
+                "b": 1, "ب": 1,
+                "c": 2, "ج": 2,
+                "d": 3, "د": 3,
+                "e": 4, "هـ": 4, "ه": 4
+            };
+
+            var blocks = [];
+            var currentLines = [];
+            var seenOptionsInCurrent = false;
+
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i];
+
+                if (currentLines.length > 0 && seenOptionsInCurrent && qStartRegex.test(line) && !optionRegex.test(line)) {
+                    blocks.push(currentLines);
+                    currentLines = [line];
+                    seenOptionsInCurrent = false;
+                    continue;
+                }
+
+                currentLines.push(line);
+
+                if (optionRegex.test(line)) {
+                    seenOptionsInCurrent = true;
+                }
+
+                if (ansRegex.test(line)) {
+                    blocks.push(currentLines);
+                    currentLines = [];
+                    seenOptionsInCurrent = false;
+                }
+            }
+
+            if (currentLines.length > 0) {
+                blocks.push(currentLines);
+            }
+
+            var result = [];
+
+            blocks.forEach(function(block) {
+                var stemLines = [];
+                var opts = [];
+                var explicitIdx = null;
+                var starIdx = null;
+                var inOptionsPhase = false;
+
+                for (var i = 0; i < block.length; i++) {
+                    var line = block[i];
+
+                    var ansMatch = line.match(ansRegex);
+                    if (ansMatch) {
+                        var val = ansMatch[1].trim();
+                        var letterMatch = val.match(/^[\(\[]?([A-Ea-eأبجدهـ])(?:[\.\)\:\-\s]|$)/i);
+                        if (letterMatch) {
+                            var key = letterMatch[1].toLowerCase();
+                            if (charToIndex[key] !== undefined) {
+                                explicitIdx = charToIndex[key];
+                            }
+                        } else {
+                            var valLower = val.toLowerCase();
+                            var textMatchIdx = opts.findIndex(function(o) { return o.toLowerCase() === valLower; });
+                            if (textMatchIdx !== -1) explicitIdx = textMatchIdx;
+                        }
+                        continue;
+                    }
+
+                    if (optionRegex.test(line)) {
+                        inOptionsPhase = true;
+                        var optText = line;
+                        var starred = false;
+
+                        if (optText.charAt(0) === "*" || optText.charAt(optText.length - 1) === "*") {
+                            starred = true;
+                            optText = optText.replace(/^\*+|\*+$/g, "").trim();
+                        }
+
+                        optText = optText.replace(/^[\(\[]?[A-Ea-eأبجدهـ][\.\)\-]\s+/, "").trim();
+
+                        if (optText.charAt(optText.length - 1) === "*") {
+                            starred = true;
+                            optText = optText.slice(0, -1).trim();
+                        }
+
+                        if (starred) starIdx = opts.length;
+                        opts.push(optText);
+                        continue;
+                    }
+
+                    if (!inOptionsPhase) {
+                        if (stemLines.length === 0) {
+                            stemLines.push(line.replace(/^(?:q(?:uestion)?\s*)?\d+[\.\)\-:]\s*/i, "").trim());
+                        } else {
+                            stemLines.push(line);
+                        }
+                    }
+                }
+
+                var rawStem = stemLines.join("\n").trim();
+                var inlineImage = "";
+
+                var inlineImgMatch = rawStem.match(/\[(?:img|image)\s*:\s*([^\]]+)\]/i);
+                if (inlineImgMatch) {
+                    inlineImage = inlineImgMatch[1].trim();
+                    rawStem = rawStem.replace(inlineImgMatch[0], "").trim();
+                }
+
+                var finalAnswer = explicitIdx !== null ? explicitIdx : starIdx;
+
+                if (rawStem && opts.length >= 2) {
+                    var safeAns = finalAnswer !== null && finalAnswer < opts.length ? finalAnswer : 0;
+                    var qIdx = result.length;
+                    var attachedImg = importAttachmentState.imagesByIdx[qIdx] || inlineImage || "";
+                    result.push({
+                        q: rawStem,
+                        options: opts,
+                        answer: safeAns,
+                        image: attachedImg,
+                        hasKey: finalAnswer !== null && finalAnswer < opts.length
+                    });
+                }
+            });
+
+            return result;
+        }
+
+        function refreshImportPreview() {
+            var parsed = parseQuestions($("custom-textarea").value);
+            $("preview-count").textContent = parsed.length + " سؤال";
+            $("save-count-num").textContent = String(parsed.length);
+
+            var container = $("preview-container");
+            if (parsed.length === 0) {
+                container.innerHTML = '<div style="text-align:center;color:#6b7280;font-size:12px;margin-top:80px;">ارفع ملف أسئلة من الأعلى أو الصق أسئلتك هنا لتظهر المعاينة والصور...</div>';
+                return;
+            }
+
+            var letters = ["a", "b", "c", "d", "e"];
+            container.innerHTML = parsed
+                .map(function(item, idx) {
+                    var l = letters[item.answer] || "a";
+                    var ansOpt = item.options[item.answer] || "";
+                    var optsSummary = item.options
+                        .map(function(o, oIdx) {
+                            return '<div style="color:' + (oIdx === item.answer ? "#065f46" : "#4b5563") + ";" + (oIdx === item.answer ? "font-weight:700;" : "") + '">' + letters[oIdx] + ". " + escapeHtml(o) + "</div>";
+                        })
+                        .join("");
+
+                    var imgBlock = item.image
+                        ? '<div style="margin:6px 0;"><img src="' + escapeHtml(item.image) + '" data-preview-zoom="' + escapeHtml(item.image) + '" class="img-thumb-preview" alt="Attached"></div>'
+                        : "";
+
+                    var isPasteTarget = importAttachmentState.activePasteIdx === idx;
+
+                    return (
+                        '<div class="preview-item ' + (item.hasKey ? "valid" : "warn") + '">' +
+                            '<div class="preview-stem" dir="auto">' + (idx + 1) + ". " + escapeHtml(item.q) + "</div>" +
+                            imgBlock +
+                            '<div style="margin-bottom:6px;padding-left:6px;border-left:2px solid #e5e7eb;" dir="auto">' + optsSummary + "</div>" +
+                            '<div style="color:' + (item.hasKey ? "#065f46" : "#92400e") + '; font-weight:700;">' +
+                                (item.hasKey
+                                    ? "&#10003; الجواب المعتمد: (" + l + ") " + escapeHtml(ansOpt)
+                                    : "&#9888; لم يُكتب سطر Answer: تحت السؤال (افتراضي: a)") +
+                            "</div>" +
+                            '<div class="img-attach-toolbar">' +
+                                '<button type="button" data-imp-upload="' + idx + '" class="btn btn-sm btn-outline-primary" style="padding:2px 8px;font-size:11px;">' +
+                                    (item.image ? "تغيير الصورة" : "+ إرفاق صورة") +
+                                "</button>" +
+                                '<button type="button" data-imp-url="' + idx + '" class="btn btn-sm btn-secondary" style="padding:2px 8px;font-size:11px;">رابط صورة</button>' +
+                                '<button type="button" data-imp-paste-target="' + idx + '" class="btn btn-sm ' + (isPasteTarget ? "btn-outline-success" : "btn-secondary") + '" style="padding:2px 8px;font-size:11px;">' +
+                                    (isPasteTarget ? "محدد للصق / PDF" : "تحديد للسؤال") +
+                                "</button>" +
+                                (item.image ? '<button type="button" data-imp-rm="' + idx + '" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:11px;">حذف الصورة</button>' : "") +
+                            "</div>" +
+                        "</div>"
+                    );
+                })
+                .join("");
+
+            var zoomImgs = container.querySelectorAll("img[data-preview-zoom]");
+            for (var z = 0; z < zoomImgs.length; z++) {
+                (function(imgEl) {
+                    imgEl.addEventListener("click", function() { openLightbox(imgEl.dataset.previewZoom); });
+                })(zoomImgs[z]);
+            }
+
+            var upBtns = container.querySelectorAll("button[data-imp-upload]");
+            for (var u = 0; u < upBtns.length; u++) {
+                (function(btn) {
+                    btn.addEventListener("click", function() {
+                        var idx = parseInt(btn.dataset.impUpload, 10);
+                        importAttachmentState.activePasteIdx = idx;
+                        importAttachmentState.pendingFileTarget = { mode: "import", index: idx };
+                        $("shared-image-file-input").value = "";
+                        $("shared-image-file-input").click();
+                    });
+                })(upBtns[u]);
+            }
+
+            var urlBtns = container.querySelectorAll("button[data-imp-url]");
+            for (var r = 0; r < urlBtns.length; r++) {
+                (function(btn) {
+                    btn.addEventListener("click", function() {
+                        var idx = parseInt(btn.dataset.impUrl, 10);
+                        importAttachmentState.activePasteIdx = idx;
+                        openImageUrlDialog("import", idx);
+                    });
+                })(urlBtns[r]);
+            }
+
+            var pasteBtns = container.querySelectorAll("button[data-imp-paste-target]");
+            for (var p = 0; p < pasteBtns.length; p++) {
+                (function(btn) {
+                    btn.addEventListener("click", function() {
+                        importAttachmentState.activePasteIdx = parseInt(btn.dataset.impPasteTarget, 10);
+                        refreshImportPreview();
+                    });
+                })(pasteBtns[p]);
+            }
+
+            var rmBtns = container.querySelectorAll("button[data-imp-rm]");
+            for (var k = 0; k < rmBtns.length; k++) {
+                (function(btn) {
+                    btn.addEventListener("click", function() {
+                        var idx = parseInt(btn.dataset.impRm, 10);
+                        delete importAttachmentState.imagesByIdx[idx];
+                        refreshImportPreview();
+                    });
+                })(rmBtns[k]);
+            }
+        }
+
+        function openImportModal() {
+            $("import-modal-title").textContent = "إدراج ملف أسئلة وصور لمادة: " + COURSE_NAMES[state.course];
+            importAttachmentState.imagesByIdx = {};
+            importAttachmentState.activePasteIdx = 0;
+            $("file-import-feedback").classList.add("hidden");
+            $("pdf-pages-strip").classList.add("hidden");
+
+            var existing = CUSTOM_BANKS[state.course];
+            var replaceRadio = document.querySelector('input[name="importSaveMode"][value="replace"]');
+            var appendRadio = document.querySelector('input[name="importSaveMode"][value="append"]');
+
+            if (existing && existing.length > 0 && !$("custom-textarea").value.trim()) {
+                if (appendRadio) appendRadio.checked = true;
+            } else {
+                if (replaceRadio) replaceRadio.checked = true;
+            }
+
+            $("modal-import").classList.remove("hidden");
+            refreshImportPreview();
+        }
+
+        onClick("btn-open-import", openImportModal);
+        onClick("btn-close-import-x", function() { $("modal-import").classList.add("hidden"); });
+        onClick("btn-cancel-import", function() { $("modal-import").classList.add("hidden"); });
+        onClick("btn-preview-now", refreshImportPreview);
+        $("custom-textarea").addEventListener("input", refreshImportPreview);
+
+        onClick("btn-save-import", function() {
+            var parsed = parseQuestions($("custom-textarea").value);
+            if (parsed.length === 0) {
+                $("modal-import").classList.add("hidden");
+                showSetupAlert("لم يتم العثور على أسئلة صالحة. تأكد من أن الملف أو النص يحتوي على أسئلة وخيارات (A, B, C, D) وسطرا للإجابة Answer:.");
+                return;
+            }
+
+            var cleanToSave = parsed.map(function(item) {
+                return {
+                    q: item.q,
+                    options: item.options,
+                    answer: item.answer,
+                    image: item.image || ""
+                };
+            });
+
+            var modeEl = document.querySelector('input[name="importSaveMode"]:checked');
+            var saveMode = modeEl ? modeEl.value : "replace";
+
+            if (saveMode === "append" && Array.isArray(CUSTOM_BANKS[state.course])) {
+                CUSTOM_BANKS[state.course] = CUSTOM_BANKS[state.course].concat(cleanToSave);
+            } else {
+                CUSTOM_BANKS[state.course] = cleanToSave;
+            }
+
+            persistCustomBanks();
+            updateCustomUI();
+            $("custom-textarea").value = "";
+            importAttachmentState.imagesByIdx = {};
+            $("modal-import").classList.add("hidden");
+
+            var totalSaved = CUSTOM_BANKS[state.course].length;
+            var imgCount = cleanToSave.filter(function(q) { return Boolean(q.image); }).length;
+            showSetupAlert(
+                "تم حفظ واعتماد " + cleanToSave.length + " سؤال (" + imgCount + " بصورة) بنجاح. الإجمالي المحفوظ لمادة " + COURSE_NAMES[state.course] + ": " + totalSaved + " سؤال.",
+                true
+            );
+        });
+
+        // =====================================================================
+        // 7. EXAM ENGINE (SINGLE QUESTION PER PAGE)
+        // =====================================================================
+        function startExam() {
+            hideSetupAlert();
+            var pwd = $("exam-password").value.trim();
+            if (pwd !== "2007") {
+                showSetupAlert("كلمة المرور غير صحيحة! يرجى إدخال كلمة السر الصحيحة (2007).");
+                $("exam-password").focus();
+                return;
+            }
+
+            var modeChecked = document.querySelector('input[name="examMode"]:checked');
+            state.mode = modeChecked ? modeChecked.value : "two-way";
+
+            var customList = CUSTOM_BANKS[state.course];
+            if (customList && customList.length > 0) {
+                state.questions = customList.map(function(q) {
+                    return { q: q.q, options: q.options.slice(), answer: q.answer, image: q.image || "" };
+                });
+            } else {
+                var count = parseInt($("question-count-select").value, 10) || 60;
+                state.questions = DEFAULT_BANKS[state.course].slice(0, count);
+            }
+
+            var mins = parseInt($("duration-select").value, 10) || 60;
+            state.totalSeconds = mins * 60;
+            state.secondsLeft = mins * 60;
+            state.currentIndex = 0;
+            state.highestReached = 0;
+            state.answers = new Array(state.questions.length).fill(null);
+            state.flags = new Array(state.questions.length).fill(false);
+            state.submitted = false;
+
+            $("header-course-badge").textContent = COURSE_NAMES[state.course];
+            $("breadcrumb-course").textContent = COURSE_NAMES[state.course];
+            $("header-mode-badge").textContent = state.mode === "one-way" ? "One-Way Exam" : "Two-Way Exam";
+            $("one-way-banner").classList.toggle("hidden", state.mode !== "one-way");
+            $("header-exam-info").classList.remove("hidden");
+
+            $("view-setup").classList.add("hidden");
+            $("view-summary").classList.add("hidden");
+            $("view-results").classList.add("hidden");
+            $("view-exam").classList.remove("hidden");
+
+            renderCurrentQuestion();
+            renderNavGrid();
+            startTimer();
+        }
+
+        onClick("btn-start-exam", startExam);
+        $("exam-password").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") startExam();
+        });
+
+        function renderCurrentQuestion() {
+            var idx = state.currentIndex;
+            var total = state.questions.length;
+            var item = state.questions[idx];
+            var chosen = state.answers[idx];
+            var isFlagged = state.flags[idx];
+
+            $("q-num-label").textContent = String(idx + 1);
+            $("q-status-label").textContent = chosen !== null ? "Answer saved" : "Not yet answered";
+
+            var flagBtn = $("btn-toggle-flag");
+            flagBtn.classList.toggle("flagged", isFlagged);
+            $("flag-icon").innerHTML = isFlagged ? "&#9873;" : "&#9872;";
+            $("flag-text").textContent = isFlagged ? "Remove flag" : "Flag question";
+
+            $("question-stem").textContent = item.q;
+
+            var imgContainer = $("question-image-container");
+            var imgEl = $("question-image-el");
+            if (item.image) {
+                imgEl.src = item.image;
+                imgEl.onclick = function() { openLightbox(item.image); };
+                imgContainer.classList.remove("hidden");
+            } else {
+                imgEl.src = "";
+                imgContainer.classList.add("hidden");
+            }
+
+            var letters = ["a.", "b.", "c.", "d.", "e."];
+            var optionsContainer = $("options-list");
+            optionsContainer.innerHTML = "";
+
+            item.options.forEach(function(optText, optIdx) {
+                var label = document.createElement("label");
+                label.className = "option-item" + (chosen === optIdx ? " selected" : "");
+                label.setAttribute("dir", "auto");
+
+                var radio = document.createElement("input");
+                radio.type = "radio";
+                radio.name = "current_q_option";
+                radio.checked = chosen === optIdx;
+                radio.addEventListener("change", function() {
+                    state.answers[idx] = optIdx;
+                    renderCurrentQuestion();
+                    renderNavGrid();
+                });
+
+                var letterSpan = document.createElement("span");
+                letterSpan.className = "option-letter";
+                letterSpan.textContent = letters[optIdx] || "";
+
+                var textSpan = document.createElement("span");
+                textSpan.className = "option-text";
+                textSpan.textContent = optText;
+
+                label.appendChild(radio);
+                label.appendChild(letterSpan);
+                label.appendChild(textSpan);
+                optionsContainer.appendChild(label);
+            });
+
+            $("btn-clear-choice").classList.toggle("hidden", chosen === null);
+
+            var prevBtn = $("btn-prev");
+            if (state.mode === "one-way") {
+                prevBtn.classList.add("hidden");
+            } else {
+                prevBtn.classList.remove("hidden");
+                prevBtn.disabled = idx === 0;
+            }
+
+            var nextBtn = $("btn-next");
+            nextBtn.textContent = idx === total - 1 ? "Finish attempt ..." : "Next page →";
+        }
+
+        onClick("btn-toggle-flag", function() {
+            state.flags[state.currentIndex] = !state.flags[state.currentIndex];
+            renderCurrentQuestion();
+            renderNavGrid();
+        });
+
+        onClick("btn-clear-choice", function() {
+            state.answers[state.currentIndex] = null;
+            renderCurrentQuestion();
+            renderNavGrid();
+        });
+
+        onClick("btn-prev", function() {
+            if (state.mode === "one-way") return;
+            if (state.currentIndex > 0) {
+                state.currentIndex--;
+                renderCurrentQuestion();
+                renderNavGrid();
+            }
+        });
+
+        onClick("btn-next", function() {
+            if (state.currentIndex < state.questions.length - 1) {
+                state.currentIndex++;
+                if (state.currentIndex > state.highestReached) {
+                    state.highestReached = state.currentIndex;
+                }
+                renderCurrentQuestion();
+                renderNavGrid();
+            } else {
+                openSummary();
+            }
+        });
+
+        // =====================================================================
+        // 8. QUIZ NAVIGATION SIDEBAR GRID
+        // =====================================================================
+        function renderNavGrid() {
+            var grid = $("qn-grid");
+            grid.innerHTML = "";
+
+            var answeredCount = state.answers.filter(function(a) { return a !== null; }).length;
+            $("nav-progress-text").textContent = answeredCount + " / " + state.questions.length;
+
+            state.questions.forEach(function(_, idx) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "qn-btn";
+
+                var isCurrent = idx === state.currentIndex;
+                var isAnswered = state.answers[idx] !== null;
+                var isFlagged = state.flags[idx];
+                var isLocked = state.mode === "one-way" && idx < state.highestReached;
+
+                if (isCurrent) btn.classList.add("qn-current");
+                if (isAnswered) btn.classList.add("qn-answered");
+                if (isFlagged) btn.classList.add("qn-flagged");
+                if (isLocked) {
+                    btn.classList.add("qn-locked");
+                    btn.disabled = true;
+                    btn.title = "Locked (One-Way Exam)";
+                }
+
+                btn.innerHTML =
+                    "<span>" + (idx + 1) + "</span>" +
+                    '<span class="qn-flag-tri"></span>' +
+                    '<span class="qn-fill"></span>';
+
+                if (!isLocked) {
+                    btn.addEventListener("click", function() {
+                        if (state.mode === "one-way" && idx > state.highestReached) {
+                            state.highestReached = idx;
+                        }
+                        state.currentIndex = idx;
+                        renderCurrentQuestion();
+                        renderNavGrid();
+                    });
+                }
+
+                grid.appendChild(btn);
+            });
+        }
+
+        // =====================================================================
+        // 9. COUNTDOWN TIMER & AUTO-SUBMIT
+        // =====================================================================
+        function formatTime(secs) {
+            var h = Math.floor(secs / 3600);
+            var m = Math.floor((secs % 3600) / 60);
+            var s = secs % 60;
+            var pad = function(n) { return String(n).padStart(2, "0"); };
+            return pad(h) + ":" + pad(m) + ":" + pad(s);
+        }
+
+        function startTimer() {
+            clearInterval(state.timerId);
+            updateTimerDisplay();
+
+            state.timerId = setInterval(function() {
+                if (state.submitted) {
+                    clearInterval(state.timerId);
+                    return;
+                }
+                state.secondsLeft--;
+                if (state.secondsLeft <= 0) {
+                    state.secondsLeft = 0;
+                    updateTimerDisplay();
+                    clearInterval(state.timerId);
+                    finalizeExam("Time Expired (Auto-Submitted)");
+                } else {
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            $("timer-display").textContent = formatTime(state.secondsLeft);
+            $("timer-container").classList.toggle("urgent", state.secondsLeft <= 300);
+        }
+
+        // =====================================================================
+        // 10. SUMMARY & FINAL GRADING (STRICTLY USING PROVIDED ANSWER KEY)
+        // =====================================================================
+        function openSummary() {
+            $("view-exam").classList.add("hidden");
+            $("view-summary").classList.remove("hidden");
+
+            var tbody = $("summary-tbody");
+            tbody.innerHTML = "";
+
+            state.questions.forEach(function(_, idx) {
+                var tr = document.createElement("tr");
+                var answered = state.answers[idx] !== null;
+                var flagged = state.flags[idx];
+                var locked = state.mode === "one-way" && idx < state.highestReached;
+
+                var qCell = document.createElement("td");
+                if (locked) {
+                    qCell.innerHTML = '<span style="color:#9ca3af;">Question ' + (idx + 1) + " (Locked)</span>";
+                } else {
+                    var link = document.createElement("button");
+                    link.type = "button";
+                    link.style.cssText = "background:none;border:none;color:var(--primary);font-weight:700;text-decoration:underline;";
+                    link.textContent = "Question " + (idx + 1);
+                    link.addEventListener("click", function() {
+                        state.currentIndex = idx;
+                        $("view-summary").classList.add("hidden");
+                        $("view-exam").classList.remove("hidden");
+                        renderCurrentQuestion();
+                        renderNavGrid();
+                    });
+                    qCell.appendChild(link);
+                }
+
+                var statusCell = document.createElement("td");
+                statusCell.innerHTML = answered
+                    ? '<span style="color:#065f46;font-weight:600;">Answer saved</span>'
+                    : '<span style="color:#b45309;">Not yet answered</span>';
+
+                var flagCell = document.createElement("td");
+                flagCell.innerHTML = flagged ? '<span style="color:#d93025;font-weight:700;">&#9873; Flagged</span>' : "—";
+
+                tr.appendChild(qCell);
+                tr.appendChild(statusCell);
+                tr.appendChild(flagCell);
+                tbody.appendChild(tr);
+            });
+        }
+
+        onClick("btn-finish-attempt", openSummary);
+
+        onClick("btn-return-attempt", function() {
+            $("view-summary").classList.add("hidden");
+            $("view-exam").classList.remove("hidden");
+            renderCurrentQuestion();
+            renderNavGrid();
+        });
+
+        onClick("btn-open-submit-modal", function() {
+            var hasUnanswered = state.answers.some(function(a) { return a === null; });
+            $("submit-unanswered-warn").classList.toggle("hidden", !hasUnanswered);
+            $("modal-submit").classList.remove("hidden");
+        });
+
+        onClick("btn-close-submit-x", function() { $("modal-submit").classList.add("hidden"); });
+        onClick("btn-cancel-submit", function() { $("modal-submit").classList.add("hidden"); });
+
+        onClick("btn-confirm-submit", function() {
+            $("modal-submit").classList.add("hidden");
+            finalizeExam("Manual Submission");
+        });
+
+        function finalizeExam(reason) {
+            if (state.submitted) return;
+            state.submitted = true;
+            clearInterval(state.timerId);
+
+            $("modal-submit").classList.add("hidden");
+            $("view-exam").classList.add("hidden");
+            $("view-summary").classList.add("hidden");
+            $("header-exam-info").classList.add("hidden");
+            $("view-results").classList.remove("hidden");
+
+            var correctCount = 0;
+            state.questions.forEach(function(q, idx) {
+                if (state.answers[idx] === q.answer) correctCount++;
+            });
+
+            var total = state.questions.length;
+            var pct = total > 0 ? ((correctCount / total) * 100).toFixed(1) : "0.0";
+            var elapsed = Math.max(0, state.totalSeconds - state.secondsLeft);
+
+            $("result-reason").textContent = reason;
+            $("result-title").textContent = COURSE_NAMES[state.course] + " - Final Exam Results";
+            $("res-score").textContent = correctCount + " / " + total;
+            $("res-percent").textContent = pct + "%";
+            $("res-time").textContent = formatTime(elapsed);
+
+            var letters = ["a", "b", "c", "d", "e"];
+            var reviewList = $("review-list");
+            reviewList.innerHTML = state.questions
+                .map(function(q, idx) {
+                    var userAns = state.answers[idx];
+                    var isCorrect = userAns === q.answer;
+                    var borderCol = isCorrect ? "#16a34a" : "#dc2626";
+                    var bgBadge = isCorrect ? "#dcfce7" : "#fee2e2";
+                    var txtBadge = isCorrect ? "#166534" : "#991b1b";
+
+                    var userText = userAns !== null
+                        ? "(" + letters[userAns] + ") " + escapeHtml(q.options[userAns])
+                        : "لم يتم الإجابة (Unanswered)";
+                    var rightText = "(" + letters[q.answer] + ") " + escapeHtml(q.options[q.answer]);
+                    var reviewImgHtml = q.image
+                        ? '<div style="margin:8px 0;"><img src="' + escapeHtml(q.image) + '" data-review-zoom="' + escapeHtml(q.image) + '" class="img-thumb-preview" alt="Question Image"></div>'
+                        : "";
+
+                    return (
+                        '<div class="card" style="padding:16px; border-left:5px solid ' + borderCol + ';">' +
+                            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                                "<strong>Question " + (idx + 1) + "</strong>" +
+                                '<span style="background:' + bgBadge + "; color:" + txtBadge + '; font-size:12px; font-weight:700; padding:2px 8px; border-radius:4px;">' +
+                                    (isCorrect ? "Correct (1/1)" : "Incorrect (0/1)") +
+                                "</span>" +
+                            "</div>" +
+                            '<div style="font-size:15px; font-weight:600; margin-bottom:10px; white-space:pre-line; line-height:1.6;" dir="auto">' + escapeHtml(q.q) + "</div>" +
+                            reviewImgHtml +
+                            '<div style="font-size:13.5px; display:flex; flex-direction:column; gap:4px;">' +
+                                '<div><strong>إجابتك:</strong> <span style="color:' + (isCorrect ? "#166534" : "#991b1b") + ';">' + userText + "</span></div>" +
+                                '<div><strong>الإجابة المعتمدة:</strong> <span style="color:#166534; font-weight:700;">' + rightText + "</span></div>" +
+                            "</div>" +
+                        "</div>"
+                    );
+                })
+                .join("");
+
+            var revImgs = reviewList.querySelectorAll("img[data-review-zoom]");
+            for (var z = 0; z < revImgs.length; z++) {
+                (function(imgEl) {
+                    imgEl.addEventListener("click", function() { openLightbox(imgEl.dataset.reviewZoom); });
+                })(revImgs[z]);
+            }
+        }
+
+        onClick("btn-new-exam", function() {
+            $("view-results").classList.add("hidden");
+            $("view-setup").classList.remove("hidden");
+            $("exam-password").value = "";
+            updateCustomUI();
+        });
+
+        // Initialize UI immediately & hydrate persistent DB safely
+        updateCustomUI();
+        loadSavedCustomBanksAsync();
+    })();
+    </script>
+</body>
+</html>
